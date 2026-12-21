@@ -8553,6 +8553,11 @@ h2 {
 .biometric-secondary { color: #5141d9; padding: 8px; text-underline-offset: 4px; }
 .biometric-note { font-size: 13px; }
 .biometric-card .passkey-status:empty { display: none; }
+.biometric-touch { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; padding: 28px 16px; border: 0; border-radius: 24px; background: #f2f0ff; color: #3b2fc0; font: inherit; font-weight: 600; font-size: 17px; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.biometric-touch:hover, .biometric-touch:focus-visible { background: #e6e2ff; }
+.biometric-touch:focus-visible { outline: 3px solid #5141d9; outline-offset: 3px; }
+.biometric-touch:disabled { opacity: .7; cursor: progress; }
+.biometric-touch-icon { width: 72px; height: 72px; padding: 18px; border-radius: 50%; background: #5141d9; color: #fff; box-sizing: content-box; }
 
 html.biometric-resume { background: #fff; }
 html.biometric-resume body { visibility: hidden; }

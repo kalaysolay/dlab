@@ -15,7 +15,7 @@ server:
   servlet:
     session:
       cookie:
-        # В production JSESSIONID передаётся только по HTTPS.
+        # В production cookie сессии передаётся только по HTTPS.
         secure: true
 
 logging:

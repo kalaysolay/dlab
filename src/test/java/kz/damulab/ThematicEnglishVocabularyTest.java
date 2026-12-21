@@ -60,6 +60,9 @@ class ThematicEnglishVocabularyTest {
             connection.setSchema(SCHEMA);
             org.springframework.jdbc.datasource.init.ScriptUtils.executeSqlScript(connection,
                     new org.springframework.core.io.ClassPathResource("db/migration/V74__quiz_answer_drafts.sql"));
+            // Поле passkey_credentials.transports (V77) нужно текущему JPA, поставки V59+ не трогаем.
+            org.springframework.jdbc.datasource.init.ScriptUtils.executeSqlScript(connection,
+                    new org.springframework.core.io.ClassPathResource("db/migration/V77__passkey_transports.sql"));
         }
         registry.add("spring.datasource.url",()->URL);
         registry.add("spring.datasource.username",()->USER);

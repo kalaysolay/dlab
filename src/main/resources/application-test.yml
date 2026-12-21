@@ -1,4 +1,7 @@
 spring:
+  autoconfigure:
+    # MockMvc-тесты опираются на MockHttpSession; JDBC-сессии проверяет SpringSessionJdbcIntegrationTest.
+    exclude: org.springframework.boot.autoconfigure.session.SessionAutoConfiguration
   datasource:
     # PostgreSQL-прогон использует только явно заданную изолированную тестовую БД.
     url: ${QUIZ_TEST_DB_URL:jdbc:h2:mem:damulab;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH}

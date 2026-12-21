@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
+import com.yubico.webauthn.data.AuthenticatorTransport;
 import kz.damulab.passkeys.PasskeyCredentialRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,6 +52,45 @@ class PasskeyFlowIntegrationTest {
     void trustedDeviceSessionLivesForThirtySixHours() {
         assertThat(sessionTimeout).isEqualTo(Duration.ofHours(36));
         assertThat(sessionCookieMaxAge).isEqualTo(Duration.ofHours(36));
+    }
+
+    @Test
+    void registrationStoresTransportsForShorterBrowserPrompt() throws Exception {
+        Device device = registerDevice();
+        assertThat(credentials.findFirstByCredentialId(encode(device.id())).orElseThrow().getTransports())
+                .containsExactlyInAnyOrder(AuthenticatorTransport.INTERNAL, AuthenticatorTransport.HYBRID);
+        JsonNode options = loginOptions(new MockHttpSession(), device.email());
+        assertThat(options.path("allowCredentials").get(0).path("transports").toString())
+                .contains("internal").contains("hybrid");
+    }
+
+    @Test
+    void rememberedDeviceKeyNarrowsPromptToBuiltInAuthenticator() throws Exception {
+        Device device = registerDevice();
+        MockHttpSession session = new MockHttpSession();
+        JsonNode options = loginOptions(session, null, encode(device.id()));
+        // Один ключ + internal + hint: ОС не спрашивает, где искать ключ, а сразу просит отпечаток/PIN.
+        assertThat(options.path("allowCredentials")).hasSize(1);
+        assertThat(options.path("allowCredentials").get(0).path("id").asText()).isEqualTo(encode(device.id()));
+        assertThat(options.path("allowCredentials").get(0).path("transports").toString()).isEqualTo("[\"internal\"]");
+        assertThat(options.path("hints").toString()).isEqualTo("[\"client-device\"]");
+        mvc.perform(post("/api/passkeys/login").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(assertion(device, options, "http://localhost:8080", true)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.redirectUrl").value("/student"));
+    }
+
+    @Test
+    void unknownRememberedKeyFallsBackToRegularPrompt() throws Exception {
+        Device device = registerDevice();
+        MockHttpSession session = new MockHttpSession();
+        JsonNode options = loginOptions(session, null, "deleted-key-id");
+        assertThat(options.path("allowCredentials").isMissingNode() || options.path("allowCredentials").isEmpty()).isTrue();
+        mvc.perform(post("/api/passkeys/login").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(assertion(device, options, "http://localhost:8080", true)))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -167,7 +207,8 @@ class PasskeyFlowIntegrationTest {
         String payload = json.writeValueAsString(Map.of(
                 "id", encode(id), "rawId", encode(id), "type", "public-key",
                 "response", Map.of("attestationObject", encode(attestation),
-                        "clientDataJSON", encode(clientData("webauthn.create", options, "http://localhost:8080"))),
+                        "clientDataJSON", encode(clientData("webauthn.create", options, "http://localhost:8080")),
+                        "transports", java.util.List.of("internal", "hybrid")),
                 "clientExtensionResults", Map.of("credProps", Map.of("rk", true))));
         mvc.perform(post("/api/passkeys/register").session(session)
                         .contentType(MediaType.APPLICATION_JSON).content(payload))
@@ -179,7 +220,14 @@ class PasskeyFlowIntegrationTest {
     }
 
     private JsonNode loginOptions(MockHttpSession session, String username) throws Exception {
-        String body = json.writeValueAsString(java.util.Collections.singletonMap("username", username));
+        return loginOptions(session, username, null);
+    }
+
+    private JsonNode loginOptions(MockHttpSession session, String username, String credentialId) throws Exception {
+        Map<String, String> request = new java.util.HashMap<>();
+        request.put("username", username);
+        request.put("credentialId", credentialId);
+        String body = json.writeValueAsString(request);
         var result = mvc.perform(post("/api/passkeys/login/options").session(session)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk()).andReturn();

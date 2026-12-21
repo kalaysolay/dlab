@@ -2,7 +2,10 @@ package kz.damulab.passkeys;
 
 import java.io.IOException;
 import java.security.SecureRandom;
+import java.util.List;
 import java.util.Optional;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
 import com.yubico.webauthn.AssertionRequest;
 import com.yubico.webauthn.AssertionResult;
@@ -16,14 +19,20 @@ import com.yubico.webauthn.data.AuthenticatorAssertionResponse;
 import com.yubico.webauthn.data.AuthenticatorAttachment;
 import com.yubico.webauthn.data.AuthenticatorAttestationResponse;
 import com.yubico.webauthn.data.AuthenticatorSelectionCriteria;
+import com.yubico.webauthn.data.AuthenticatorTransport;
 import com.yubico.webauthn.data.ByteArray;
 import com.yubico.webauthn.data.ClientAssertionExtensionOutputs;
 import com.yubico.webauthn.data.ClientRegistrationExtensionOutputs;
 import com.yubico.webauthn.data.PublicKeyCredential;
 import com.yubico.webauthn.data.PublicKeyCredentialCreationOptions;
+import com.yubico.webauthn.data.PublicKeyCredentialDescriptor;
+import com.yubico.webauthn.data.PublicKeyCredentialHint;
+import com.yubico.webauthn.data.PublicKeyCredentialRequestOptions;
+import com.yubico.webauthn.data.PublicKeyCredentialType;
 import com.yubico.webauthn.data.ResidentKeyRequirement;
 import com.yubico.webauthn.data.UserIdentity;
 import com.yubico.webauthn.data.UserVerificationRequirement;
+import com.yubico.webauthn.data.exception.Base64UrlException;
 import com.yubico.webauthn.exception.AssertionFailedException;
 import com.yubico.webauthn.exception.RegistrationFailedException;
 import kz.damulab.users.AppUser;
@@ -78,6 +87,8 @@ public class PasskeyService {
                         .residentKey(ResidentKeyRequirement.REQUIRED)
                         .userVerification(UserVerificationRequirement.REQUIRED)
                         .build())
+                // Chrome/Edge не предлагают телефон по QR и USB-ключ, сразу открывают биометрию устройства.
+                .hints(PublicKeyCredentialHint.CLIENT_DEVICE)
                 .build());
     }
 
@@ -107,6 +118,8 @@ public class PasskeyService {
                     result.isBackupEligible(),
                     result.isBackedUp()
             );
+            // Пустой набор для браузеров без getTransports(): тогда ограничений при входе не будет.
+            credential.setTransports(result.getKeyId().getTransports().orElse(new TreeSet<>()));
             credentials.save(credential);
         } catch (IOException | RegistrationFailedException | RuntimeException ex) {
             throw new PasskeyException("Passkey registration failed", ex);
@@ -119,6 +132,24 @@ public class PasskeyService {
      */
     @Transactional(readOnly = true)
     public AssertionRequest startLogin(String username) {
+        return startLogin(username, null);
+    }
+
+    /**
+     * Как {@link #startLogin(String)}, но если устройство помнит ID своего встроенного ключа,
+     * запрос сужается до него одного с транспортом internal. Тогда ОС не показывает выбор
+     * «где взять ключ» (телефон, USB, другой менеджер паролей), а сразу просит отпечаток или PIN.
+     * ID ключа не секрет: подпись всё равно проверяется, а неизвестный ID тихо даёт обычный запрос.
+     */
+    @Transactional(readOnly = true)
+    public AssertionRequest startLogin(String username, String deviceCredentialId) {
+        Optional<PasskeyCredential> deviceCredential = Optional.ofNullable(deviceCredentialId)
+                .map(String::trim)
+                .filter(value -> !value.isBlank() && value.length() <= 512)
+                .flatMap(credentials::findFirstByCredentialId);
+        if (deviceCredential.isPresent()) {
+            return startDeviceLogin(deviceCredential.get());
+        }
         Optional<String> normalizedUsername = Optional.ofNullable(username)
                 .map(String::trim)
                 .filter(value -> !value.isBlank());
@@ -130,6 +161,27 @@ public class PasskeyService {
                 .userVerification(UserVerificationRequirement.REQUIRED);
         normalizedUsername.ifPresent(builder::username);
         return relyingParty.startAssertion(builder.build());
+    }
+
+    private AssertionRequest startDeviceLogin(PasskeyCredential credential) {
+        String email = credential.getUser().getEmail();
+        AssertionRequest request = relyingParty.startAssertion(StartAssertionOptions.builder()
+                .username(email)
+                .userVerification(UserVerificationRequirement.REQUIRED)
+                .hints(PublicKeyCredentialHint.CLIENT_DEVICE)
+                .build());
+        // Браузер сохраняет ID только после входа встроенным authenticator (attachment=platform),
+        // поэтому internal здесь верен и для старых ключей без сохранённых transports.
+        SortedSet<AuthenticatorTransport> transports = new TreeSet<>(List.of(AuthenticatorTransport.INTERNAL));
+        PublicKeyCredentialDescriptor descriptor = PublicKeyCredentialDescriptor.builder()
+                .id(byteArrayFromBase64Url(credential.getCredentialId()))
+                .type(PublicKeyCredentialType.PUBLIC_KEY)
+                .transports(transports)
+                .build();
+        PublicKeyCredentialRequestOptions options = request.getPublicKeyCredentialRequestOptions().toBuilder()
+                .allowCredentials(List.of(descriptor))
+                .build();
+        return request.toBuilder().publicKeyCredentialRequestOptions(options).build();
     }
 
     /** Проверяет подпись authenticator и возвращает email владельца подтверждённого ключа. */
@@ -170,6 +222,14 @@ public class PasskeyService {
     @Transactional(readOnly = true)
     public boolean hasPasskey(String username) {
         return credentials.existsByUserEmailIgnoreCase(username);
+    }
+
+    private ByteArray byteArrayFromBase64Url(String value) {
+        try {
+            return ByteArray.fromBase64Url(value);
+        } catch (Base64UrlException ex) {
+            throw new IllegalStateException("Invalid stored passkey credential id", ex);
+        }
     }
 
     private byte[] ensureUserHandle(AppUser user) {

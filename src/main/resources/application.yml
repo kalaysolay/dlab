@@ -5,10 +5,18 @@ spring:
     default: local
   thymeleaf:
     cache: false
+    servlet:
+      # Страница целиком рендерится до отправки: CSRF-токен может создать сессию (Spring Session JDBC)
+      # посреди шаблона, а после частично отправленного ответа cookie сессии уже не выставить.
+      produce-partial-output-while-processing: false
   mvc:
     hiddenmethod:
       filter:
         enabled: true
+  session:
+    jdbc:
+      # Таблицы SPRING_SESSION создаёт Flyway (V78), Spring Session только пользуется ими.
+      initialize-schema: never
   jpa:
     open-in-view: false
     hibernate:
@@ -25,6 +33,7 @@ server:
     session:
       # Личное установленное PWA не должно спрашивать биометрию при каждом открытии.
       # Таймаут считается от последнего запроса, а persistent cookie переживает закрытие приложения.
+      # Сессии лежат в PostgreSQL (Spring Session JDBC), поэтому деплой не разлогинивает пользователей.
       timeout: ${SESSION_TIMEOUT:36h}
       cookie:
         max-age: ${SESSION_COOKIE_MAX_AGE:36h}

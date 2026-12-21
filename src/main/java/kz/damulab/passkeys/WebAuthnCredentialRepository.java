@@ -31,6 +31,10 @@ public class WebAuthnCredentialRepository implements CredentialRepository {
                 .map(credential -> PublicKeyCredentialDescriptor.builder()
                         .id(byteArrayFromBase64Url(credential.getCredentialId()))
                         .type(PublicKeyCredentialType.PUBLIC_KEY)
+                        // Пустой набор (старые ключи) не ограничивает браузер, известный — сокращает выбор.
+                        .transports(credential.getTransports().isEmpty()
+                                ? Optional.empty()
+                                : Optional.of(new java.util.TreeSet<>(credential.getTransports())))
                         .build())
                 .collect(Collectors.toUnmodifiableSet());
     }
