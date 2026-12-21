@@ -1,6 +1,10 @@
 package kz.damulab.passkeys;
 
 import java.time.OffsetDateTime;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -11,6 +15,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import com.yubico.webauthn.data.AuthenticatorTransport;
 import kz.damulab.users.AppUser;
 
 @Entity
@@ -42,6 +47,10 @@ public class PasskeyCredential {
 
     @Column(name = "backed_up", nullable = false)
     private boolean backedUp;
+
+    /** Транспорты через запятую (internal, hybrid...); null для ключей, созданных до V77. */
+    @Column(length = 255)
+    private String transports;
 
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
@@ -84,6 +93,23 @@ public class PasskeyCredential {
 
     public long getSignatureCount() {
         return signatureCount;
+    }
+
+    public Set<AuthenticatorTransport> getTransports() {
+        if (transports == null || transports.isBlank()) {
+            return Set.of();
+        }
+        return Arrays.stream(transports.split(","))
+                .map(String::trim)
+                .filter(value -> !value.isEmpty())
+                .map(AuthenticatorTransport::of)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    public void setTransports(Collection<AuthenticatorTransport> values) {
+        this.transports = values == null || values.isEmpty()
+                ? null
+                : values.stream().map(AuthenticatorTransport::getId).sorted().collect(Collectors.joining(","));
     }
 
     public void markUsed(long signatureCount, boolean backedUp) {

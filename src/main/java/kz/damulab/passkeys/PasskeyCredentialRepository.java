@@ -13,6 +13,8 @@ public interface PasskeyCredentialRepository extends JpaRepository<PasskeyCreden
 
     boolean existsByCredentialId(String credentialId);
 
+    Optional<PasskeyCredential> findFirstByCredentialId(String credentialId);
+
     Optional<PasskeyCredential> findByCredentialIdAndUserWebAuthnUserHandle(String credentialId, byte[] userHandle);
 
     boolean existsByUserEmailIgnoreCase(String email);

@@ -1,7 +1,13 @@
 (function () {
     const unsupportedMessage = "Биометрия недоступна в этом браузере. Откройте приложение в Chrome или Safari по HTTPS либо войдите по паролю.";
     const enabledKey = "damulab-biometric-enabled";
+    // ID встроенного ключа этого устройства. Не секрет: по нему сервер сужает запрос до одного
+    // ключа с транспортом internal, и ОС сразу просит отпечаток/PIN без выбора «где взять ключ».
+    const credentialKey = "damulab-passkey-id";
     let busy = false;
+    // После неудачи с запомненным ключом следующая попытка на этой странице показывает обычный выбор:
+    // ключ могли удалить с устройства, а отмену и «ключ не найден» браузер не различает.
+    let skipDeviceCredential = false;
 
     // Это только предпочтение интерфейса, не подтверждение входа. Подпись всегда проверяет сервер.
     function rememberEnabled() {
@@ -9,7 +15,23 @@
     }
 
     function wasEnabled() {
-        try { return localStorage.getItem(enabledKey) === "1"; } catch (ignored) { return false; }
+        try { return localStorage.getItem(enabledKey) === "1" || Boolean(localStorage.getItem(credentialKey)); } catch (ignored) { return false; }
+    }
+
+    function storedCredentialId() {
+        try { return localStorage.getItem(credentialKey); } catch (ignored) { return null; }
+    }
+
+    // Запоминаем только ключ встроенного authenticator: ключ с телефона по QR (cross-platform)
+    // нельзя запрашивать как internal, иначе на этом компьютере вход перестанет находить ключ.
+    function rememberCredential(credential, attachment) {
+        try {
+            if (attachment === "platform") {
+                localStorage.setItem(credentialKey, credential.id);
+            } else if (attachment === "cross-platform") {
+                localStorage.removeItem(credentialKey);
+            }
+        } catch (ignored) { /* private mode */ }
     }
 
     function errorMessage(error) {
@@ -158,6 +180,8 @@
                 body: JSON.stringify(encodeAttestationCredential(credential))
             });
             rememberEnabled();
+            // Регистрация запрошена с authenticatorAttachment=platform, поэтому ключ встроенный.
+            rememberCredential(credential, credential.authenticatorAttachment || "platform");
             button.textContent = "Биометрия включена";
             const continueLink = document.getElementById("passkey-setup-continue");
             if (continueLink) {
@@ -176,12 +200,14 @@
         }
     }
 
-    async function loginWithPasskey(button, status) {
+    async function loginWithPasskey(button, status, automatic) {
         if (busy) return;
         busy = true;
         window.damulabBiometricPromptActive = true;
         const usernameInput = document.getElementById("username");
         const username = usernameInput ? usernameInput.value.trim() : "";
+        // Введённый email важнее: на общем устройстве человек мог войти не в свой прошлый аккаунт.
+        const credentialId = !username && !skipDeviceCredential ? storedCredentialId() : null;
         setStatus(status, "Подтвердите отпечаток, распознавание лица или PIN устройства.", false);
         button.disabled = true;
         try {
@@ -189,7 +215,7 @@
                 method: "POST",
                 // Новый discoverable passkey сам сообщает аккаунт. Введённый email оставляем
                 // как fallback для ранее созданных недискаверируемых WebAuthn-ключей.
-                body: JSON.stringify({ username: username || null })
+                body: JSON.stringify({ username: username || null, credentialId: credentialId })
             });
             const credential = await navigator.credentials.get(prepareGetOptions(options));
             if (!credential) {
@@ -200,11 +226,20 @@
                 body: JSON.stringify(encodeAssertionCredential(credential))
             });
             rememberEnabled();
+            rememberCredential(credential, credential.authenticatorAttachment);
             const home = result.redirectUrl || "/dashboard";
             window.location.replace(window.damulabPwaEntryTarget ? window.damulabPwaEntryTarget(home) : home);
         } catch (error) {
             console.error("Passkey login failed", error);
-            setStatus(status, errorMessage(error), true);
+            if (credentialId) {
+                skipDeviceCredential = true;
+            }
+            if (automatic && (error.name === "NotAllowedError" || error.name === "AbortError")) {
+                // iOS/Safari часто не дают открыть Face ID/Touch ID без касания — это не ошибка.
+                setStatus(status, "Нажмите на кнопку, чтобы войти.", false);
+            } else {
+                setStatus(status, errorMessage(error), true);
+            }
         } finally {
             busy = false;
             window.damulabBiometricPromptActive = false;
@@ -241,7 +276,7 @@
         if (loginButton && document.body.hasAttribute("data-passkey-entry") && wasEnabled()) {
             // Обычный modal WebAuthn-запрос, а не conditional autofill, требующий фокуса email.
             // Если браузер требует жест пользователя, остаётся видимая кнопка повторного входа.
-            loginWithPasskey(loginButton, loginStatus);
+            loginWithPasskey(loginButton, loginStatus, true);
         }
     });
 })();

@@ -64,7 +64,7 @@ public class PasskeyApiController {
 
     @PostMapping(value = "/api/passkeys/login/options", produces = "application/json")
     String loginOptions(@RequestBody PasskeyLoginOptionsRequest request, HttpSession session) {
-        var options = passkeyService.startLogin(request.username());
+        var options = passkeyService.startLogin(request.username(), request.credentialId());
         try {
             // Сохраняет challenge и привязку к username/userHandle, которую браузерный JSON теряет.
             session.setAttribute(ASSERTION_REQUEST_SESSION_KEY, options.toJson());
@@ -132,7 +132,8 @@ public class PasskeyApiController {
     record PasskeyStatusResponse(boolean registered) {
     }
 
-    record PasskeyLoginOptionsRequest(String username) {
+    /** credentialId — ID встроенного ключа, который этот браузер запомнил после прошлого входа. */
+    record PasskeyLoginOptionsRequest(String username, String credentialId) {
     }
 
     record PasskeyLoginResponse(String redirectUrl) {
