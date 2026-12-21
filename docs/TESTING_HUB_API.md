@@ -12,6 +12,7 @@
 - Student-facing DTO без `answer_key_json` до завершения теста.
 - Сохранение ответа через API и server-rendered form flow.
 - Идемпотентный `finish`: повторный вызов возвращает существующий результат и не создает дубль.
+- Серверный лимит времени: после дедлайна и льготного окна ответы отклоняются, а `finish` засчитывает только ответы, сохранённые вовремя (подробно в [TESTING_MECHANISM.md](TESTING_MECHANISM.md#лимит-времени)).
 - Server-side проверка `SCQ`, `MCQ`, `MATCHING`, `FILL_IN`.
 - Server-rendered student UI:
   - `GET /student/tests`
@@ -59,9 +60,12 @@ Response содержит вопросы без правильных ответ�
 
 Возвращает текущую сессию только для владельца-ученика.
 
+Поля времени: `timeLimitSeconds`, `deadlineAt` (дедлайн по серверу), `remainingSeconds` (остаток в секундах, для завершённой сессии `0`) и `timeExpired` (`true`, если время вышло окончательно и ответы больше не принимаются; тогда клиент должен вызвать `finish`).
+
 ### `PATCH /api/test-sessions/{sessionId}/answers`
 
 Сохраняет или заменяет ответ на вопрос сессии.
+После дедлайна и льготного окна (`damulab.testing.time-limit-grace-seconds`) возвращает `409` с `session_time_expired` и ответ не сохраняет.
 
 SCQ/MCQ:
 
@@ -94,6 +98,7 @@ FILL_IN:
 
 Оценивает ответы на сервере, сохраняет `AnswerEvaluation` и `TestResult`, затем обновляет `SkillMastery` для аналитики этапа 6.
 Повторный вызов не создает новый `TestResult`.
+Если время вышло, ответы, сохранённые после льготного окна, считаются пустыми, а `finishedAt` сессии равен дедлайну.
 
 ### `GET /api/test-sessions/{sessionId}/result`
 
@@ -108,6 +113,7 @@ FILL_IN:
 - `test_session_not_found`
 - `session_question_not_found`
 - `session_finished`
+- `session_time_expired` (409): время теста вышло, ответ не принят
 - `result_not_found`
 - `question_payload_invalid`
 - `answer_payload_invalid`

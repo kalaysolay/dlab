@@ -17,6 +17,7 @@
                 <p class="section-kicker">Итог</p>
                 <h1 class="page-title">Результаты сессии #<span th:text="${result.sessionId}">1</span></h1>
                 <p class="lede">Проверка выполнена на сервере по сохранённым ответам.</p>
+                <p class="notice" th:if="${timeExpired}">Время теста истекло. Засчитаны только ответы, сохранённые до окончания времени.</p>
             </div>
             <div class="result-hero-score">
                 <strong th:text="${result.percent + '%'}">80%</strong>

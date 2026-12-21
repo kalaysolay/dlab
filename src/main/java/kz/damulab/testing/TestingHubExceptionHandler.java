@@ -17,7 +17,7 @@ public class TestingHubExceptionHandler {
     ResponseEntity<Map<String, String>> handle(TestingHubException ex) {
         HttpStatus status = switch (ex.getMessage()) {
             case "test_session_not_found", "session_question_not_found", "result_not_found" -> HttpStatus.NOT_FOUND;
-            case "session_finished" -> HttpStatus.CONFLICT;
+            case "session_finished", "session_time_expired" -> HttpStatus.CONFLICT;
             default -> HttpStatus.BAD_REQUEST;
         };
         return ResponseEntity.status(status).body(Map.of("error", ex.getMessage()));

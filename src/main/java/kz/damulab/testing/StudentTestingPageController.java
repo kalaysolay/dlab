@@ -96,9 +96,21 @@ public class StudentTestingPageController {
     }
 
     @GetMapping("/student/test-sessions/{sessionId}")
-    String session(Principal principal, @PathVariable Long sessionId, Model model) {
+    String session(
+            Principal principal,
+            @PathVariable Long sessionId,
+            Model model,
+            RedirectAttributes redirectAttributes
+    ) {
         TestSessionResponse session = testingHub.getSession(principal.getName(), sessionId);
         if ("finished".equals(session.status())) {
+            return "redirect:/student/test-sessions/" + sessionId + "/result";
+        }
+        // Ученик вернулся к тесту, время которого уже вышло: закрываем сессию по ответам,
+        // сохранённым вовремя, и сразу показываем результат вместо формы с нулевым таймером.
+        if (session.timeExpired()) {
+            testingHub.finishSession(principal.getName(), sessionId);
+            redirectAttributes.addFlashAttribute("timeExpired", true);
             return "redirect:/student/test-sessions/" + sessionId + "/result";
         }
         model.addAttribute("testSession", session);
@@ -113,11 +125,28 @@ public class StudentTestingPageController {
             RedirectAttributes redirectAttributes
     ) {
         TestSessionResponse session = testingHub.getSession(principal.getName(), sessionId);
-        for (SessionQuestionResponse question : session.questions()) {
-            JsonNode answer = answerFromRequest(question, request);
-            testingHub.submitAnswer(principal.getName(), sessionId, new SubmitAnswerRequest(question.id(), answer));
+        // Форма отправляет все ответы разом. Если время уже вышло, сервер отклонит ответы
+        // (session_time_expired): тогда ответы из формы не засчитываются, а тест завершается
+        // по тому, что было сохранено вовремя.
+        boolean timeExpired = session.timeExpired();
+        if ("in_progress".equals(session.status()) && !timeExpired) {
+            try {
+                for (SessionQuestionResponse question : session.questions()) {
+                    JsonNode answer = answerFromRequest(question, request);
+                    testingHub.submitAnswer(principal.getName(), sessionId, new SubmitAnswerRequest(question.id(), answer));
+                }
+            } catch (TestingHubException ex) {
+                // Дедлайн мог наступить прямо во время сохранения: остальные ответы не принимаем.
+                if (!"session_time_expired".equals(ex.getMessage())) {
+                    throw ex;
+                }
+                timeExpired = true;
+            }
         }
         TestResultResponse outcome = testingHub.finishSession(principal.getName(), sessionId);
+        if (timeExpired) {
+            redirectAttributes.addFlashAttribute("timeExpired", true);
+        }
         if (!outcome.newlyUnlockedAchievements().isEmpty()) {
             redirectAttributes.addFlashAttribute("achievementToasts", outcome.newlyUnlockedAchievements());
         }

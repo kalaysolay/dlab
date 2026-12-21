@@ -37,6 +37,12 @@ public class DamulabTestingProperties {
     /** Через сколько дней освоенный навык снова получает повышенный приоритет для проверки. */
     private int masteryStaleAfterDays = 30;
 
+    /**
+     * Льготное окно (в секундах) после истечения таймера теста, в течение которого сервер ещё
+     * принимает ответы. Покрывает сетевую задержку автоотправки формы; позже ответы отклоняются.
+     */
+    private int timeLimitGraceSeconds = 15;
+
     public int getDefaultQuestionCount() {
         return defaultQuestionCount;
     }
@@ -91,5 +97,13 @@ public class DamulabTestingProperties {
 
     public void setMasteryStaleAfterDays(int masteryStaleAfterDays) {
         this.masteryStaleAfterDays = masteryStaleAfterDays;
+    }
+
+    public int getTimeLimitGraceSeconds() {
+        return timeLimitGraceSeconds;
+    }
+
+    public void setTimeLimitGraceSeconds(int timeLimitGraceSeconds) {
+        this.timeLimitGraceSeconds = timeLimitGraceSeconds;
     }
 }

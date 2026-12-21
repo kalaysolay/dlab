@@ -88,11 +88,38 @@ public class TestSession {
     }
 
     public void finish() {
+        finish(OffsetDateTime.now());
+    }
+
+    /**
+     * Завершает сессию с явным моментом окончания. Для просроченной сессии сервис передаёт сюда
+     * дедлайн, а не текущее время: иначе тест, брошенный вчера и закрытый сегодня, засчитался бы
+     * в активность (стрик, аналитику) сегодняшним днём.
+     */
+    public void finish(OffsetDateTime finishedAt) {
         if (status == TestSessionStatus.FINISHED) {
             return;
         }
         status = TestSessionStatus.FINISHED;
-        finishedAt = OffsetDateTime.now();
+        this.finishedAt = finishedAt;
+    }
+
+    /** Момент, когда заканчивается отведённое на тест время (без льготного окна). */
+    public OffsetDateTime getDeadlineAt() {
+        return startedAt.plusSeconds(timeLimitSeconds);
+    }
+
+    /**
+     * Последний момент, когда сервер ещё принимает ответы: дедлайн плюс небольшое льготное окно.
+     * Окно нужно, чтобы автоотправка формы по нулю таймера не отклонялась из-за сетевой задержки.
+     */
+    public OffsetDateTime getAnswersAcceptedUntil(int graceSeconds) {
+        return getDeadlineAt().plusSeconds(Math.max(0, graceSeconds));
+    }
+
+    /** true, если время на тест вышло окончательно (с учётом льготного окна). */
+    public boolean isTimeExpired(OffsetDateTime now, int graceSeconds) {
+        return now.isAfter(getAnswersAcceptedUntil(graceSeconds));
     }
 
     public Long getId() {

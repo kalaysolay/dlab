@@ -116,6 +116,8 @@ damulab:
     recent-session-window: 3
     max-topic-share-percent: 40
     mastery-stale-after-days: 30
+    # Сколько секунд после окончания таймера сервер ещё принимает ответы (сетевая задержка автоотправки).
+    time-limit-grace-seconds: 15
   ui:
     server-time-zone: Asia/Almaty
   # Web Push / VAPID: при пустых ключах активируется StubPushProvider (без реальных уведомлений).
