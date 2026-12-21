@@ -1,9 +1,11 @@
 # Damulab.kz: progress log and gap report
 
 Статус: накопительный handoff между чатами и агентами.
-Последнее обновление: 2 мая 2026.
+Последнее обновление: 21 декабря 2026. Между 2 мая и 21 декабря журнал не вёлся: изменения за этот период смотреть в `git log` и `docs/`.
 
 ## Current State
+
+- 2026-12-21: В `main` влиты быстрый вход по биометрии с сессиями в БД, серверный лимит времени теста и новый отчёт родителю. Последняя миграция — V78. Прежний VPS недоступен, production разворачивается с нуля на пустой базе.
 
 - 2026-05-02: Упрощён student Testing Hub (`/student/tests`): мастер предмет→класс→язык после выбора «Тест по предметам», списки только из пар с опубликованными вопросами (`TestStartAvailabilityService` + агрегат в `QuestionVersionRepository`), число вопросов из `damulab.testing` (default 12, max 20); API может явно передать `questionCount` (ограничивается max). Перемешивание порядка вопросов в сессии и вариантов SCQ/MCQ и колонок MATCHING на сервере. Сессия теста: компактный header без языка/выхода (`student-test-header`), зелёная кнопка «Завершить», текст модалки про расчёт результата; MATCHING — очистка подсказок при полном наборе пар. GET `/login` редиректит аутентифицированных на `/dashboard` (с учётом `AnonymousAuthenticationToken`). Тесты и `gradlew build` зелёные.
 
@@ -37,6 +39,22 @@
 - `Damulab_Vision_Scope.md` помечен как широкий продуктовый vision; MVP scope определяется `01_SYSTEM_SPECIFICATION.md` и `02_IMPLEMENTATION_PLAN.md`.
 
 ## Completed Work
+
+### 2026-12-21 - Слияние в main: биометрия, таймер теста, отчёт родителю
+
+- Agent/task: влить готовые локальные ветки в `main` и проверить остальные.
+- Implemented:
+  - `feature/fast-biometric-login` (`eefe418`): PWA сразу предлагает палец/PIN на знакомом устройстве; хранятся transports ключа (V77); сессии лежат в PostgreSQL через Spring Session JDBC (V78, cookie `SESSION`), поэтому перезапуск приложения не разлогинивает пользователей.
+  - `fix/test-server-timer` (`55c01b6`): лимит времени теста соблюдает сервер. После дедлайна и 15 секунд запаса (`damulab.testing.time-limit-grace-seconds`) ответы отклоняются с 409 `session_time_expired`, результат считается по сохранённым вовремя ответам. README переписан под текущее состояние.
+  - `feature/parent-report-v2` (`d68fb05`): недельный отчёт показывает сильные и слабые темы, сравнение «было — стало» и совет родителю. Считается по `answer_evaluations`, без AI.
+- Не влито:
+  - `feat/parent-weekly-report-mockups` (`b26f5ba`): статические HTML-макеты с демоданными. Отчёт уже реализован в приложении, для работы макеты не нужны; WhatsApp в них только нарисован.
+  - `feat/parent-telegram-reports`, `perf/quiz-start-results`, `quiz-games-spec`, `refactoring` уже целиком входят в `main`.
+- Verification:
+  - `./gradlew build` на Java 21: 583 теста, 0 ошибок, 1 пропущен.
+  - PostgreSQL 16, пустая база: 75 миграций применены до V78, приложение стартует в профилях `prod` и `local`; вход по паролю создаёт запись в `spring_session`.
+- Risks: в профиле `prod` демо-пользователи выключены, на пустой базе нет ни одной учётной записи, включая администратора.
+- Gaps: см. записи от 2026-12-21 в `Open Gaps`.
 
 ### 2026-05-02 - Student Testing Hub UX, shuffle, test shell, login redirect
 
@@ -1403,6 +1421,10 @@
   - Начинать stage 9 first vertical slice со stub provider и тестов на no PII/no autopublish.
 
 ## Open Gaps
+
+- [ ] 2026-12-21: Проверить биометрический вход на реальном телефоне с установленным PWA.
+- [ ] 2026-12-21: Вычитать казахский текст отчёта родителю и посмотреть отчёт на реальных данных ученика.
+- [ ] 2026-12-21: Развернуть production на новом VPS (`docs/DEPLOY_VPS.md`), завести администратора, загрузить контент и настроить копирование backup за пределы сервера.
 
 ### 2026-04-30 - Admin manual question form hardening
 
