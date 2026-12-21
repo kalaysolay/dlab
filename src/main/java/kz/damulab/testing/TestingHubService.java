@@ -2,6 +2,8 @@ package kz.damulab.testing;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -182,6 +184,13 @@ public class TestingHubService {
         if (session.getStatus() == TestSessionStatus.FINISHED) {
             throw new TestingHubException("session_finished");
         }
+        // Таймер в браузере только показывает время, а решает сервер: после дедлайна
+        // (плюс льготное окно на сетевую задержку) ответы не сохраняются. Сессию клиент
+        // закрывает отдельным finish — внутри этой транзакции завершать нельзя, потому что
+        // исключение откатит её целиком.
+        if (session.isTimeExpired(OffsetDateTime.now(), graceSeconds())) {
+            throw new TestingHubException("session_time_expired");
+        }
         TestSessionQuestion question = sessionQuestions.findByIdAndSessionId(request.sessionQuestionId(), session.getId())
                 .orElseThrow(() -> new TestingHubException("session_question_not_found"));
         saveAnswer(question, request.answer());
@@ -202,14 +211,21 @@ public class TestingHubService {
             throw new TestingHubException("session_questions_not_found");
         }
 
+        OffsetDateTime now = OffsetDateTime.now();
+        boolean timedOut = session.isTimeExpired(now, graceSeconds());
+        OffsetDateTime acceptedUntil = session.getAnswersAcceptedUntil(graceSeconds());
         int correctAnswers = 0;
         BigDecimal score = BigDecimal.ZERO;
         BigDecimal maxScore = BigDecimal.ZERO;
         for (TestSessionQuestion question : questions) {
             maxScore = maxScore.add(question.getPoints());
-            StudentAnswer answer = answers.findBySessionQuestionId(question.getId())
-                    .orElse(new StudentAnswer(question, "{}"));
-            AnswerCheckResult check = answerChecker.check(question.getQuestionVersion(), toJsonNode(answer.getAnswerJson()), question.getPoints());
+            // Ответ, сохранённый позже допустимого срока, не засчитываем и проверяем как пустой.
+            // submitAnswer такие ответы уже отклоняет; фильтр здесь страхует от записи в обход API.
+            String answerJson = answers.findBySessionQuestionId(question.getId())
+                    .filter(saved -> !saved.getAnsweredAt().isAfter(acceptedUntil))
+                    .map(StudentAnswer::getAnswerJson)
+                    .orElse("{}");
+            AnswerCheckResult check = answerChecker.check(question.getQuestionVersion(), toJsonNode(answerJson), question.getPoints());
             if (check.correct()) {
                 correctAnswers++;
             }
@@ -219,7 +235,8 @@ public class TestingHubService {
         int percent = maxScore.compareTo(BigDecimal.ZERO) == 0
                 ? 0
                 : score.multiply(BigDecimal.valueOf(100)).divide(maxScore, 0, RoundingMode.HALF_UP).intValue();
-        session.finish();
+        // Просроченную сессию закрываем моментом дедлайна, а не временем, когда её фактически закрыли.
+        session.finish(timedOut ? session.getDeadlineAt() : now);
         TestResult result = results.save(new TestResult(session, questions.size(), correctAnswers, score, maxScore, percent));
         analyticsService.updateMastery(result);
         List<AchievementUnlockPayload> unlocked = engagementService.recordUsefulActivity(result);
@@ -340,8 +357,25 @@ public class TestingHubService {
                 session.getStartedAt(),
                 session.getFinishedAt(),
                 session.getTimeLimitSeconds(),
+                session.getDeadlineAt(),
+                remainingSeconds(session),
+                session.getStatus() == TestSessionStatus.IN_PROGRESS
+                        && session.isTimeExpired(OffsetDateTime.now(), graceSeconds()),
                 questions
         );
+    }
+
+    /** Остаток времени по часам сервера; для завершённой сессии всегда 0. */
+    private long remainingSeconds(TestSession session) {
+        if (session.getStatus() == TestSessionStatus.FINISHED) {
+            return 0;
+        }
+        long left = Duration.between(OffsetDateTime.now(), session.getDeadlineAt()).getSeconds();
+        return Math.max(0, left);
+    }
+
+    private int graceSeconds() {
+        return Math.max(0, testingProperties.getTimeLimitGraceSeconds());
     }
 
     private SessionQuestionResponse toQuestionResponse(TestSessionQuestion question, boolean answered) {

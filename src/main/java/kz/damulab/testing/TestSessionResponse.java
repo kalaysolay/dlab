@@ -16,6 +16,12 @@ public record TestSessionResponse(
         OffsetDateTime startedAt,
         OffsetDateTime finishedAt,
         int timeLimitSeconds,
+        /* Серверный дедлайн: startedAt + timeLimitSeconds. */
+        OffsetDateTime deadlineAt,
+        /* Сколько секунд осталось до дедлайна по часам сервера; браузер стартует таймер с этого значения. */
+        long remainingSeconds,
+        /* true, если время вышло окончательно (с учётом льготного окна) и ответы больше не принимаются. */
+        boolean timeExpired,
         List<SessionQuestionResponse> questions
 ) {
 }

@@ -18,7 +18,7 @@
                 <p class="lede session-meta-line"><span th:text="${testSession.gradeTitle}">4 класс</span> · SessionID: <span th:text="${testSession.id}">1</span> · Тестовая сессия</p>
             </div>
             <div class="session-shell-right">
-                <div class="timer-box" th:attr="data-seconds=${testSession.timeLimitSeconds}">
+                <div class="timer-box" th:attr="data-seconds=${testSession.remainingSeconds}">
                     <span>Таймер</span>
                     <strong id="testTimer">--:--</strong>
                 </div>
@@ -98,11 +98,23 @@
         const rest = String(seconds % 60).padStart(2, "0");
         timer.textContent = `${minutes}:${rest}`;
     };
+    // Таймер стартует с остатка, посчитанного сервером, поэтому перезагрузка страницы его не сбрасывает.
+    // Когда время выходит, форма отправляется сама: сервер принимает её в течение короткого
+    // льготного окна, а более поздние ответы отклоняет.
+    let timeoutSubmitted = false;
+    const submitOnTimeout = () => {
+        if (timeoutSubmitted) return;
+        timeoutSubmitted = true;
+        document.getElementById("testForm")?.submit();
+    };
     renderTimer();
     window.setInterval(() => {
         if (seconds > 0) {
             seconds -= 1;
             renderTimer();
+            if (seconds === 0) {
+                submitOnTimeout();
+            }
         }
     }, 1000);
 

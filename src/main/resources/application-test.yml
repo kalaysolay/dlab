@@ -25,6 +25,7 @@ damulab:
     recent-session-window: 3
     max-topic-share-percent: 40
     mastery-stale-after-days: 30
+    time-limit-grace-seconds: 15
   quiz:
     strict-self-review: false
     timeout-worker-enabled: false
