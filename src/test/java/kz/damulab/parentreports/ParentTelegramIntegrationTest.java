@@ -136,10 +136,10 @@ class ParentTelegramIntegrationTest {
         }
         var report=builder.build(student,week,zone,"ru");
         assertThat(report.fullText()).contains("Тесты: 11","44/55 (80%)");
-        assertThat(report.messageText()).contains("Ещё в полном отчёте: 6");
+        assertThat(report.messageText()).contains("Тесты: 11","ответов пока мало").doesNotContain("44/55");
         assertThat(report.messageText().length()).isLessThan(4096);
         var bilingual=builder.bilingual(student,week,zone);
-        assertThat(bilingual.messageText()).contains("Русский","Қазақша","Тесты: 11","Тесттер: 11","Ещё в полном отчёте: 8","Толық есепте тағы: 8");
+        assertThat(bilingual.messageText()).contains("Русский","Қазақша","Тесты: 11","Тесттер: 11");
         assertThat(bilingual.messageText().length()).isLessThan(4096);
         assertThat(bilingual.messageText()).startsWith("Қазақша\n");
         assertThat(bilingual.fullText()).startsWith("Қазақша\n");
@@ -163,7 +163,8 @@ class ParentTelegramIntegrationTest {
         db.update("update lectures set current_version_id=? where id=?",version,lecture);
         db.update("insert into student_lecture_progress(student_profile_id,lecture_id,status,started_at,completed_at) values (?,?,'DONE',?,?)",student,lecture,at,at.plusDays(1));
         var report=builder.build(student,week,zone,"ru");
-        assertThat(report.messageText()).contains("Завершённые уроки: 1","Обыкновенные дроби").doesNotContain("Тесты:");
+        assertThat(report.fullText()).contains("Завершённые уроки: 1","Обыкновенные дроби");
+        assertThat(report.messageText()).contains("Уроки: 1").doesNotContain("Тесты:","ответов пока мало");
         db.update("update student_lecture_progress set status='IN_PROGRESS',completed_at=null where student_profile_id=?",student);
         assertThat(builder.build(student,week,zone,"ru").messageText()).contains("не зафиксировано");
     }
