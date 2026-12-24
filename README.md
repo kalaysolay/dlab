@@ -27,6 +27,7 @@
 | `ai` | AI-генерация вопросов, мини-лекций и примеров с настройкой провайдера в админке. |
 | `speaking` | English Speaking: диалог с AI, голос через STT/TTS (за флагом `SPEAKING_ENABLED`, по умолчанию выключен). |
 | `translator` | Переводчик с историей запросов. |
+| `tutor` | ИИ-репетитор (пошаговый разбор по тексту и фото) и поиск уроков с ИИ-подсказкой (за флагом `TUTOR_ENABLED`, по умолчанию выключен, в профиле `local` включён). |
 | `notifications` | Web Push и push-кампании из админки. |
 | `passkeys`, `auth`, `users` | Регистрация, вход, профиль, подтверждение email (за флагом), passkeys. |
 
@@ -58,7 +59,7 @@ $env:SERVER_PORT="18080"
 - `student@damulab.kz` / `password`
 - `parent@damulab.kz` / `password`
 
-Внешние интеграции выключены или работают как заглушки, пока не заданы ключи и флаги: `GOOGLE_OAUTH_ENABLED`, `OPENAI_API_KEY`/`DEEPSEEK_API_KEY`, `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`, `TELEGRAM_REPORTS_ENABLED`, `SPEAKING_ENABLED`, `EMAIL_VERIFICATION_ENABLED`. Полный список ключей с комментариями есть в `src/main/resources/application.yml`.
+Внешние интеграции выключены или работают как заглушки, пока не заданы ключи и флаги: `GOOGLE_OAUTH_ENABLED`, `OPENAI_API_KEY`/`DEEPSEEK_API_KEY`, `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`, `TELEGRAM_REPORTS_ENABLED`, `SPEAKING_ENABLED`, `TUTOR_ENABLED`, `EMAIL_VERIFICATION_ENABLED`. Полный список ключей с комментариями есть в `src/main/resources/application.yml`.
 
 ## Тесты
 

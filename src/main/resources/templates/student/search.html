@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <title th:text="#{tutor.search.title}">Поиск</title>
+    <th:block th:replace="~{fragments/pwa-head :: pwaHead}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/webjars/katex/dist/katex.min.css}">
+    <link rel="stylesheet" th:href="@{/css/tutor.css}">
+</head>
+<body>
+<div class="app-shell">
+    <header th:replace="~{fragments/student-header :: studentHeader}"></header>
+    <main class="page tutor-page" th:with="kk=${#locale.language == 'kk'}">
+        <a class="tutor-back" th:href="@{/student}" th:text="#{tutor.back}">← На главную</a>
+        <h1 class="page-title" th:text="#{tutor.search.title}">Поиск</h1>
+        <form class="tutor-search" role="search" method="get" th:action="@{/student/search}">
+            <input type="search" name="q" maxlength="200" required th:value="${query}"
+                   th:placeholder="#{tutor.search.placeholder}" th:attr="aria-label=#{tutor.search.label}">
+            <button class="button primary" type="submit" th:text="#{tutor.search.action}">Найти</button>
+        </form>
+
+        <p class="lede" th:if="${query.isEmpty()}" th:text="#{tutor.search.start}">Напиши тему или вопрос.</p>
+
+        <section class="panel" th:if="${!query.isEmpty()}">
+            <h2 th:text="#{tutor.search.lessons}">Уроки</h2>
+            <p class="muted-line" th:if="${#lists.isEmpty(results)}" th:text="#{tutor.search.empty}">Подходящих уроков пока нет.</p>
+            <div class="tutor-results">
+                <a class="lecture-subject-card" th:each="lesson : ${results}" th:href="@{/student/lectures/{id}(id=${lesson.id()})}">
+                    <span class="lecture-subject-copy">
+                        <strong th:text="${kk ? lesson.titleKk() : lesson.titleRu()}">Урок</strong>
+                        <small th:text="${(kk ? lesson.subjectKk() : lesson.subjectRu()) + ' · ' + (kk ? lesson.gradeKk() : lesson.gradeRu())}">Математика · 5 класс</small>
+                    </span>
+                    <span class="chev" aria-hidden="true">›</span>
+                </a>
+            </div>
+        </section>
+
+        <section class="panel tutor-hint" id="tutor-hint" th:if="${tutorAvailable and !query.isEmpty()}"
+                 th:attr="data-query=${query},data-error-general=#{tutor.error.general},data-error-config=#{tutor.error.config},data-error-limit=#{tutor.error.limit}">
+            <h2 th:text="#{tutor.search.hint}">Подсказка ИИ</h2>
+            <div class="tutor-text" id="tutor-hint-text" aria-live="polite" th:text="#{tutor.search.hint.loading}">Готовлю подсказку…</div>
+            <small class="muted-line" th:text="#{tutor.search.hint.note}">Подсказку написал ИИ, он может ошибаться.</small>
+            <a class="button primary" th:href="@{/student/tutor(q=${query})}" th:text="#{tutor.search.ask}">Разобрать с репетитором</a>
+        </section>
+    </main>
+</div>
+<th:block th:if="${tutorAvailable and !query.isEmpty()}">
+    <script th:src="@{/webjars/marked/lib/marked.umd.js}" defer></script>
+    <script th:src="@{/webjars/dompurify/dist/purify.min.js}" defer></script>
+    <script th:src="@{/webjars/katex/dist/katex.min.js}" defer></script>
+    <script th:src="@{/js/tutor-markdown.js}" defer></script>
+    <script th:src="@{/js/tutor-search.js}" defer></script>
+</th:block>
+</body>
+</html>

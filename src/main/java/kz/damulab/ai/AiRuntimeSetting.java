@@ -11,7 +11,7 @@ import jakarta.persistence.Table;
 
 /**
  * Текущий маршрут AI для одного сценария. В таблице есть независимые строки
- * QUESTIONS, LECTURES, TRANSLATIONS и SPEAKING. API-ключи и endpoint-ы здесь не хранятся —
+ * QUESTIONS, LECTURES, TRANSLATIONS, SPEAKING и TUTOR. API-ключи и endpoint-ы здесь не хранятся —
  * они остаются серверными секретами в {@link AiProviderProperties}.
  */
 @Entity

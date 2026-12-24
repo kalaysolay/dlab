@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <title th:text="#{tutor.title}">ИИ-репетитор</title>
+    <th:block th:replace="~{fragments/pwa-head :: pwaHead}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/webjars/katex/dist/katex.min.css}">
+    <link rel="stylesheet" th:href="@{/css/tutor.css}">
+</head>
+<body>
+<div class="app-shell">
+    <header th:replace="~{fragments/student-header :: studentHeader}"></header>
+    <main class="page tutor-page">
+        <div class="tutor-top">
+            <a class="tutor-back" th:href="@{/student}" th:text="#{tutor.back}">← На главную</a>
+            <a class="tutor-back" id="tutor-new" th:href="@{/student/tutor}" th:hidden="${sessionId == null}"
+               th:text="#{tutor.new}">Новый разбор</a>
+        </div>
+        <header>
+            <h1 class="page-title" th:text="#{tutor.title}">ИИ-репетитор</h1>
+            <p class="lede" th:text="#{tutor.lede}">Напиши задачу или пришли фото.</p>
+        </header>
+
+        <section class="panel tutor-chat" id="tutor-app"
+                 th:attr="data-session=${sessionId},
+                          data-confirm=#{tutor.delete.confirm},
+                          data-photo-label=#{tutor.photo.sent},
+                          data-error-general=#{tutor.error.general},
+                          data-error-empty=#{tutor.error.empty},
+                          data-error-config=#{tutor.error.config},
+                          data-error-photo=#{tutor.error.photo},
+                          data-error-limit=#{tutor.error.limit},
+                          data-error-photo-limit=#{tutor.error.photoLimit},
+                          data-error-full=#{tutor.error.full}">
+            <!-- Реплики выводятся как текст; ответы репетитора форматирует и очищает tutor.js. -->
+            <div class="tutor-messages" id="tutor-messages" aria-live="polite">
+                <article th:each="message : ${messages}" class="tutor-message"
+                         th:classappend="${message.student() ? 'is-student' : 'is-tutor'}">
+                    <small th:if="${message.photo()}" th:text="'📷 ' + #{tutor.photo.sent}">Фото задачи</small>
+                    <div class="tutor-text" th:attr="data-tutor-markdown=${message.student() ? null : 'true'}"
+                         th:text="${message.text()}">Текст</div>
+                </article>
+            </div>
+            <p class="tutor-thinking" id="tutor-thinking" role="status" hidden th:text="#{tutor.thinking}">Думаю…</p>
+
+            <div class="tutor-quick" id="tutor-quick" th:hidden="${#lists.isEmpty(messages)}">
+                <button type="button" class="button" th:text="#{tutor.quick.hint}">Дай подсказку</button>
+                <button type="button" class="button" th:text="#{tutor.quick.simpler}">Объясни проще</button>
+                <button type="button" class="button" th:text="#{tutor.quick.why}">Почему так?</button>
+            </div>
+
+            <form class="tutor-form" id="tutor-form">
+                <div class="tutor-preview" id="tutor-preview" hidden>
+                    <img alt="" id="tutor-preview-image">
+                    <button type="button" class="button" id="tutor-photo-remove" th:text="#{tutor.photo.remove}">Убрать фото</button>
+                </div>
+                <textarea id="tutor-input" rows="3" maxlength="2000" th:text="${draft}"
+                          th:placeholder="#{tutor.input.placeholder}" th:attr="aria-label=#{tutor.input.label}"></textarea>
+                <p class="tutor-error" id="tutor-error" role="alert" hidden></p>
+                <div class="tutor-actions">
+                    <!-- Без capture телефон предлагает и камеру, и галерею. -->
+                    <label class="button tutor-photo-button" th:if="${photoEnabled}">
+                        <input type="file" id="tutor-photo" accept="image/*">
+                        <span th:text="'📷 ' + #{tutor.photo.add}">Добавить фото</span>
+                    </label>
+                    <button class="button primary" id="tutor-send" type="submit" th:text="#{tutor.send}">Отправить</button>
+                </div>
+            </form>
+        </section>
+        <p class="tutor-note" th:text="#{tutor.privacy}">Отвечает ИИ, он может ошибаться.</p>
+
+        <button class="button tutor-delete" id="tutor-delete" type="button" th:hidden="${sessionId == null}"
+                th:text="#{tutor.delete}">Удалить этот разбор</button>
+
+        <section class="panel tutor-recent" th:if="${!#lists.isEmpty(sessions)}">
+            <h2 th:text="#{tutor.recent}">Недавние разборы</h2>
+            <a th:each="item : ${sessions}" th:href="@{/student/tutor(session=${item.id()})}"
+               th:attr="aria-current=${item.id() == sessionId ? 'page' : null}" th:text="${item.title()}">Разбор</a>
+        </section>
+    </main>
+</div>
+<script th:src="@{/webjars/marked/lib/marked.umd.js}" defer></script>
+<script th:src="@{/webjars/dompurify/dist/purify.min.js}" defer></script>
+<script th:src="@{/webjars/katex/dist/katex.min.js}" defer></script>
+<script th:src="@{/js/tutor-markdown.js}" defer></script>
+<script th:src="@{/js/tutor.js}" defer></script>
+</body>
+</html>

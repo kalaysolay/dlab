@@ -11,6 +11,8 @@ spring:
 # Локальная разработка (профиль local — см. application.yml spring.profiles.default).
 # Провайдер/модель меняются в админке; env оставляет только аварийное отключение внешнего AI.
 damulab:
+  tutor:
+    enabled: ${TUTOR_ENABLED:true}
   ai:
     real-providers-enabled: ${AI_REAL_PROVIDERS_ENABLED:true}
 

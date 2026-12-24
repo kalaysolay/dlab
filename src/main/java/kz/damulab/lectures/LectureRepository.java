@@ -49,6 +49,18 @@ public interface LectureRepository extends JpaRepository<Lecture, Long>, JpaSpec
             @Param("gradeId") Long gradeId
     );
 
+    /** Возвращает все опубликованные лекции с темой, предметом и классом для поиска по словам. */
+    @Query("""
+            select lecture
+            from Lecture lecture
+            join fetch lecture.currentVersion version
+            join fetch version.topic topic
+            join fetch topic.subject subject
+            join fetch topic.grade grade
+            where lecture.status = kz.damulab.lectures.LectureStatus.PUBLISHED
+            """)
+    List<Lecture> findAllPublishedWithTopic();
+
     /** Загружает одну опубликованную лекцию вместе с предметом и темой. */
     @Query("""
             select lecture

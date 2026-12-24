@@ -50,6 +50,9 @@ public class AiRuntimeSettingsService {
         form.setTranslationsModel(translations.model());
         AiRuntimeSelection speaking=resolve(AiUsageType.SPEAKING);
         form.setSpeakingProvider(speaking.provider()); form.setSpeakingModel(speaking.model());
+        AiRuntimeSelection tutor = resolve(AiUsageType.TUTOR);
+        form.setTutorProvider(tutor.provider());
+        form.setTutorModel(tutor.model());
         return form;
     }
 
@@ -64,6 +67,7 @@ public class AiRuntimeSettingsService {
         updateOne(AiUsageType.LECTURES, form.getLecturesProvider(), form.getLecturesModel(), actor);
         updateOne(AiUsageType.TRANSLATIONS, form.getTranslationsProvider(), form.getTranslationsModel(), actor);
         updateOne(AiUsageType.SPEAKING,form.getSpeakingProvider(),form.getSpeakingModel(),actor);
+        updateOne(AiUsageType.TUTOR, form.getTutorProvider(), form.getTutorModel(), actor);
         AiRuntimeSetting lectures = settings.findById(AiUsageType.LECTURES)
                 .orElseThrow(() -> new IllegalStateException("AI setting is missing: LECTURES"));
         lectures.updateQualityThreshold(form.getLectureQualityThreshold());
