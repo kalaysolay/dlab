@@ -83,6 +83,16 @@ damulab:
       speech-model: ${SPEAKING_SPEECH_MODEL:gpt-4o-mini-tts}
       deepgram-key: ${STT_API_KEY_DEEPGRAM:}
       deepgram-url: ${SPEAKING_DEEPGRAM_URL:https://api.deepgram.com}
+  # ИИ-репетитор и ИИ-подсказка в поиске. Поиск по урокам работает и при выключенном флаге.
+  # Провайдер и модель выбираются в /admin/settings/ai (маршрут TUTOR), после миграции там заглушка.
+  tutor:
+    enabled: ${TUTOR_ENABLED:false}
+    # false — ни один снимок не уходит внешнему провайдеру, остаётся разбор по тексту.
+    photo-enabled: ${TUTOR_PHOTO_ENABLED:true}
+    student-daily-requests: ${TUTOR_STUDENT_DAILY_REQUESTS:60}
+    student-daily-photos: ${TUTOR_STUDENT_DAILY_PHOTOS:10}
+    total-daily-requests: ${TUTOR_TOTAL_DAILY_REQUESTS:1000}
+    retention-days: ${TUTOR_RETENTION_DAYS:30}
   auth:
     google:
       # Включается только при наличии OAuth client в Google Cloud Console.

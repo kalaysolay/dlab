@@ -5,10 +5,12 @@ package kz.damulab.ai;
  * {@link #LECTURES} сейчас используется генератором мини-лекций к вопросам, а
  * {@link #TRANSLATIONS} изолирует пользовательские переводы от контентного конвейера.
  * {@link #SPEAKING} задаёт отдельную модель собеседника и его проверок безопасности.
+ * {@link #TUTOR} — ИИ-репетитор и подсказка в поиске; для разбора фото модель должна принимать изображения.
  */
 public enum AiUsageType {
     QUESTIONS,
     LECTURES,
     TRANSLATIONS,
-    SPEAKING
+    SPEAKING,
+    TUTOR
 }

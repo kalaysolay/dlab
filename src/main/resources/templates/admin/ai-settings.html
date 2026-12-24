@@ -15,7 +15,7 @@
             <header class="page-head">
                 <div>
                     <h1 class="page-title">Настройки AI</h1>
-                    <p class="lede">Отдельные провайдеры и модели для вопросов, лекций, переводов и разговорного английского.</p>
+                    <p class="lede">Отдельные провайдеры и модели для вопросов, лекций, переводов, разговорного английского и ИИ-репетитора.</p>
                 </div>
             </header>
 
@@ -56,6 +56,21 @@
                         </label>
                         <label class="field"><span>Модель разговорника</span><input th:field="*{speakingModel}" maxlength="128" placeholder="Идентификатор модели">
                             <small class="error" th:errors="*{speakingModel}"></small>
+                        </label>
+                    </div>
+                </section>
+
+                <section class="subpanel">
+                    <h2>ИИ-репетитор и подсказки в поиске</h2>
+                    <p>Для разбора фото модель должна принимать изображения. Сам раздел включается на сервере флагом TUTOR_ENABLED.</p>
+                    <div class="form-grid two-col">
+                        <label class="field"><span>Провайдер репетитора</span>
+                            <select th:field="*{tutorProvider}"><option th:each="provider : ${providers}" th:value="${provider.name()}" th:text="${provider.title}"></option></select>
+                            <small class="error" th:errors="*{tutorProvider}"></small>
+                        </label>
+                        <label class="field"><span>Модель репетитора</span>
+                            <input th:field="*{tutorModel}" maxlength="128" list="tutor-model-examples" placeholder="Например: deepseek-flash">
+                            <small class="error" th:errors="*{tutorModel}"></small>
                         </label>
                     </div>
                 </section>
@@ -144,6 +159,10 @@
                     </div>
                 </section>
 
+                <datalist id="tutor-model-examples">
+                    <option value="deepseek-flash"></option>
+                    <option value="gpt-5.6-terra"></option>
+                </datalist>
                 <datalist id="question-model-examples">
                     <option value="deepseek-v4-pro"></option>
                     <option value="gpt-5.6"></option>

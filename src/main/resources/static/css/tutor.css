@@ -1,0 +1,57 @@
+/* ИИ-репетитор и поиск уроков. Отдельный файл не влияет на остальные страницы. */
+.tutor-page { display: grid; gap: 16px; max-width: 860px; overflow-x: clip; }
+.tutor-page > *, .tutor-page h1, .tutor-page h2 { min-width: 0; margin: 0; }
+.tutor-page [hidden] { display: none; }
+.tutor-top { display: flex; justify-content: space-between; gap: 12px; }
+.tutor-back { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; color: #475569; font-weight: 800; text-decoration: none; }
+.tutor-back:hover { color: var(--primary); }
+
+.tutor-search { display: flex; gap: 10px; }
+.tutor-search input { flex: 1 1 auto; min-width: 0; min-height: 50px; padding: 0 16px; border: 1px solid #cbd5e1; border-radius: 16px; background: #fff; color: var(--text); font: inherit; font-size: 1rem; }
+.tutor-search .button { flex: 0 0 auto; min-height: 50px; }
+.tutor-search input:focus-visible,
+.tutor-form textarea:focus-visible,
+.tutor-photo-button:focus-within { border-color: #818cf8; outline: 3px solid rgba(99, 102, 241, 0.25); }
+
+.tutor-chat, .tutor-hint, .tutor-recent, .tutor-results { display: grid; gap: 14px; }
+.tutor-results { margin-top: 12px; }
+.tutor-chat { padding: clamp(14px, 3vw, 24px); }
+.tutor-messages { display: grid; gap: 12px; }
+.tutor-messages:not(:has(*)) { display: none; }
+.tutor-message { display: grid; gap: 6px; min-width: 0; max-width: 88%; padding: 13px 16px; border-radius: 18px; scroll-margin-top: 16px; }
+.tutor-message.is-student { justify-self: end; border-bottom-right-radius: 6px; background: #e0e7ff; }
+.tutor-message.is-tutor { justify-self: start; border: 1px solid #c7d2fe; border-bottom-left-radius: 6px; background: linear-gradient(145deg, #f5f7ff, #f0fdfa); }
+.tutor-text { min-width: 0; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+.tutor-text.is-rendered { white-space: normal; }
+.tutor-text > :first-child { margin-top: 0; }
+.tutor-text > :last-child { margin-bottom: 0; }
+.tutor-text p, .tutor-text ul, .tutor-text ol, .tutor-text blockquote { margin: 0 0 10px; }
+.tutor-text ul, .tutor-text ol { padding-left: 1.35rem; }
+/* Длинная формула прокручивается внутри себя и не растягивает страницу телефона. */
+.tutor-formula { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; }
+.tutor-formula.is-block { display: block; }
+
+.tutor-thinking { margin: 0; color: #4338ca; font-weight: 700; animation: tutor-pulse 1.6s ease-in-out infinite; }
+@keyframes tutor-pulse { 50% { opacity: 0.45; } }
+.tutor-quick, .tutor-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.tutor-quick .button, .tutor-actions .button { min-height: 44px; }
+.tutor-actions { justify-content: space-between; }
+.tutor-form { display: grid; gap: 12px; }
+.tutor-form textarea { box-sizing: border-box; width: 100%; padding: 14px 16px; border: 1px solid #cbd5e1; border-radius: 16px; background: #fff; color: var(--text); font: inherit; font-size: 1rem; line-height: 1.5; resize: vertical; }
+.tutor-photo-button { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+.tutor-photo-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.tutor-preview { display: flex; align-items: end; gap: 12px; }
+.tutor-preview img { max-width: 60%; max-height: 180px; border: 1px solid var(--line); border-radius: 12px; }
+.tutor-error { margin: 0; padding: 12px 14px; border-radius: 12px; background: #fff1f2; color: #be123c; font-weight: 700; }
+.tutor-note { color: var(--muted); font-size: 0.82rem; }
+.tutor-delete { justify-self: start; min-height: 44px; }
+.tutor-hint .button { justify-self: start; }
+.tutor-recent { gap: 4px; }
+.tutor-recent a { display: block; overflow: hidden; padding: 11px 0; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.tutor-recent a:hover, .tutor-recent a[aria-current] { color: var(--primary); }
+
+@media (prefers-reduced-motion: reduce) { .tutor-thinking { animation: none; } }
+@media (max-width: 560px) {
+    .tutor-page { padding-right: 14px; padding-left: 14px; }
+    .tutor-message { max-width: 95%; }
+}

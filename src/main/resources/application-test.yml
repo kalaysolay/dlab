@@ -14,6 +14,8 @@ spring:
   flyway:
     enabled: true
 damulab:
+  tutor:
+    enabled: true
   ai:
     # V38 выбирает DeepSeek для переводов, но тестовый профиль блокирует любой внешний API.
     real-providers-enabled: false

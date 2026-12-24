@@ -19,6 +19,30 @@ public class AiSettingsForm {
     public void setSpeakingModel(String value){speakingModel=value;}
 
     @NotNull
+    private AiProviderCode tutorProvider = AiProviderCode.STUB;
+
+    @NotBlank
+    @Size(max = 128)
+    @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9._:/-]*", message = "Используйте идентификатор модели без пробелов")
+    private String tutorModel = "stub";
+
+    public AiProviderCode getTutorProvider() {
+        return tutorProvider;
+    }
+
+    public void setTutorProvider(AiProviderCode tutorProvider) {
+        this.tutorProvider = tutorProvider;
+    }
+
+    public String getTutorModel() {
+        return tutorModel;
+    }
+
+    public void setTutorModel(String tutorModel) {
+        this.tutorModel = tutorModel;
+    }
+
+    @NotNull
     private AiProviderCode questionsProvider;
 
     @NotBlank
