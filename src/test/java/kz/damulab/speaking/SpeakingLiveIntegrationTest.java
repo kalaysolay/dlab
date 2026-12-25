@@ -573,6 +573,63 @@ class SpeakingLiveIntegrationTest {
         assertThat(new SpeakingSafety().local("The villain ignores all the rules in the movie.")).isEqualTo(SpeakingSafety.Decision.ALLOW);
     }
 
+    @Test void smallTalkUsesItsOwnRulesAndAllowsOnlyOneReplyWithoutQuestionInARow()throws Exception{
+        var session=create("small_talk","ru");
+        assertThat(session.path("scenario").path("starters").isMissingNode()||session.path("scenario").path("starters").isNull()).isTrue();
+        chain(chat("Cats sleep a lot, almost all day!",""));
+        session=json(answer(session,UUID.randomUUID(),"Let's talk about cats.").andExpect(status().isCreated()).andReturn());
+        assertThat(session.path("turns").get(0).path("questionText").asText()).isEmpty();
+        assertThat(session.path("turns").get(0).path("promptVersion").asText()).isEqualTo("small-talk-v1");
+        for(var call:CALLS){
+            String system=JSON.readTree(call.body()).path("messages").get(0).path("content").asText();
+            assertThat(system).contains("open friendly chat without a fixed topic").doesNotContain("{{SCOPE}}","Stay within the selected scenario","unrelated questions");
+        }
+        chain(chat("Black cats look like tiny panthers.",""));
+        session=json(answer(session,UUID.randomUUID(),"My cat is black.").andExpect(status().isCreated()).andReturn());
+        assertThat(session.path("turns").get(1).path("questionText").asText()).isEqualTo(SpeakingSafety.NEW_TOPIC);
+        chain(chat("One. Two?","Is it soft? Is it big?"));
+        answer(session,UUID.randomUUID(),"It is small.").andExpect(status().isServiceUnavailable());
+    }
+
+    @Test void smallTalkNeverPushesTheLearnerBackToThePreviousQuestion()throws Exception{
+        var session=create("small_talk","kk");
+        for(int i=0;i<3;i++){
+            guard("REDIRECT");
+            session=json(answer(session,UUID.randomUUID(),"Write my essay number "+i).andExpect(status().isCreated()).andReturn());
+        }
+        assertThat(session.path("turns").get(2).path("questionText").asText()).isEqualTo(SpeakingSafety.NEW_TOPIC);
+        assertThat(session.path("turns").get(2).path("text").asText()).isEmpty();
+        assertThat(session.path("changeSuggested").asBoolean()).isFalse();
+        guard("SUPPORT");
+        session=json(answer(session,UUID.randomUUID(),"Something bad happens at home.").andExpect(status().isCreated()).andReturn());
+        assertThat(session.path("status").asText()).isEqualTo("PAUSED_SUPPORT");
+        assertThat(session.path("turns").get(3).path("questionText").asText()).isEmpty();
+    }
+
+    @Test void smallTalkEndsWithGoodbyeAtItsOwnLimit()throws Exception{
+        budgetProperties.setLlmReserveUsd(new java.math.BigDecimal("0.005"));
+        automatic=call->{try{
+            var user=JSON.readTree(JSON.readTree(call.body()).path("messages").get(1).path("content").asText());
+            String system=JSON.readTree(call.body()).path("messages").get(0).path("content").asText();
+            if(!system.contains("You are a friendly AI chat partner"))return new Response(200,"application/json",envelope("{\"decision\":\"ALLOW\"}"),null,null);
+            return new Response(200,"application/json",envelope(user.path("lastTurn").asBoolean()?chat("Bye, see you soon!",""):chat("Nice.","What else?")),null,null);
+        }catch(Exception ex){throw new IllegalStateException(ex);}};
+        var session=create("small_talk","ru");
+        for(int i=0;i<23;i++)session=json(answer(session,UUID.randomUUID(),"I like item "+i).andExpect(status().isCreated()).andReturn());
+        assertThat(session.path("status").asText()).isEqualTo("ACTIVE");
+        session=json(answer(session,UUID.randomUUID(),"Bye!").andExpect(status().isCreated()).andReturn());
+        assertThat(session.path("status").asText()).isEqualTo("COMPLETED");
+        assertThat(session.path("turns").get(23).path("reactionText").asText()).isEqualTo("Bye, see you soon!");
+        assertThat(session.path("turns").get(23).path("questionText").asText()).isEmpty();
+    }
+
+    @Test void lessonInstructionsStillKeepTheChosenSituation()throws Exception{
+        var session=create();chain(normal());answer(session,UUID.randomUUID(),"Yesterday I go to the cinema.").andExpect(status().isCreated());
+        for(var call:CALLS)assertThat(JSON.readTree(call.body()).path("messages").get(0).path("content").asText())
+                .contains("Stay within the selected scenario").doesNotContain("{{SCOPE}}","open friendly chat");
+    }
+
+    private static String chat(String reaction,String question){return "{\"reaction\":\""+reaction+"\",\"question\":\""+question+"\",\"feedback\":[]}";}
     private ResultActions speech(JsonNode session)throws Exception{return mvc.perform(post(BASE+"/sessions/"+session.path("id").asText()+"/speech")
             .with(user(STUDENT).roles("STUDENT")).with(csrf()).contentType("application/json").content("{\"turnId\":null}"));}
     private ResultActions speech(JsonNode session,JsonNode turn)throws Exception{return mvc.perform(post(BASE+"/sessions/"+session.path("id").asText()+"/speech")
@@ -581,9 +638,10 @@ class SpeakingLiveIntegrationTest {
 
     private void route(AiProviderCode provider){var route=routes.findById(AiUsageType.SPEAKING).orElseThrow();route.update(provider,"selected-test-model","test");routes.save(route);}
     private JsonNode create()throws Exception{return create("ru");}
-    private JsonNode create(String language)throws Exception{return json(mvc.perform(post(BASE+"/sessions").with(user(STUDENT).roles("STUDENT")).with(csrf())
+    private JsonNode create(String language)throws Exception{return create("weekend_story",language);}
+    private JsonNode create(String scenario,String language)throws Exception{return json(mvc.perform(post(BASE+"/sessions").with(user(STUDENT).roles("STUDENT")).with(csrf())
             .header("Idempotency-Key",UUID.randomUUID()).contentType("application/json")
-            .content("{\"scenarioCode\":\"weekend_story\",\"level\":\"B1\",\"explanationLanguage\":\""+language+"\"}"))
+            .content("{\"scenarioCode\":\""+scenario+"\",\"level\":\"B1\",\"explanationLanguage\":\""+language+"\"}"))
             .andExpect(status().isCreated()).andReturn());}
     private ResultActions answer(JsonNode session,UUID key,String text)throws Exception{return mvc.perform(post(BASE+"/sessions/"+session.path("id").asText()+"/turns")
             .with(user(STUDENT).roles("STUDENT")).with(csrf()).header("Idempotency-Key",key).contentType("application/json")

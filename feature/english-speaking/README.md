@@ -26,6 +26,7 @@
 | [LIVE_QA.md](LIVE_QA.md) | Живые контрольные примеры, найденные ошибки, исправления и оставшаяся приёмка |
 | [INSIGHTS_IMPLEMENTATION.md](INSIGHTS_IMPLEMENTATION.md) | Этап 5: итог, независимые наблюдения, следующий фокус и удаление всей истории |
 | [OPERATIONS_IMPLEMENTATION.md](OPERATIONS_IMPLEMENTATION.md) | Этап 6: денежные резервы, пределы ресурсов, метрики, версия проверки и восстановление клиента |
+| [SMALL_TALK_IMPLEMENTATION.md](SMALL_TALK_IMPLEMENTATION.md) | Режим «Просто поболтать»: поведение, правила безопасности, пределы и проверка |
 | [RELEASE_PREPARATION.md](RELEASE_PREPARATION.md) | Локальная проверка контейнера/БД, репетиция восстановления и порядок отложенной выкладки |
 | [MOBILE_LAYOUT_UPDATE.md](MOBILE_LAYOUT_UPDATE.md) | Панель ответа внизу мобильного экрана и оформленное восстановление PWA |
 

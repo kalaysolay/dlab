@@ -19,7 +19,9 @@ class StubSpeakingTutor implements SpeakingTutor {
                     "kk".equals(language) ? "Өткен шақта go орнына went қолданылады."
                             : "Речь о прошлом: после yesterday здесь нужна форма went."))
                 : List.<Feedback>of();
-        String next = acceptedTurns < scenario.questions().size() ? scenario.questions().get(acceptedTurns) : "";
+        // Свободная беседа длиннее списка запасных вопросов, поэтому они повторяются по кругу.
+        int index = scenario.smallTalk() ? acceptedTurns % scenario.questions().size() : acceptedTurns;
+        String next = index < scenario.questions().size() ? scenario.questions().get(index) : "";
         return new Reply("Thanks for sharing.", next, feedback);
     }
 }

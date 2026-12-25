@@ -153,5 +153,81 @@
       "Do you have it in…?",
       "How much does it cost?"
     ]
+  },
+  {
+    "code": "small_talk",
+    "version": 1,
+    "titleRu": "Просто поболтать",
+    "titleKk": "Еркін әңгіме",
+    "englishTitle": "Just Chatting",
+    "descriptionRu": "Говори о чём хочешь и меняй тему, когда захочется. Исправления покажем в конце.",
+    "descriptionKk": "Қалаған нәрсең туралы сөйлес, тақырыпты кез келген уақытта ауыстыр. Түзетулерді соңында көрсетеміз.",
+    "icon": "messages",
+    "opening": "Hi! I'm an AI chat partner. We can talk about anything you like, and you can change the topic at any time.",
+    "firstQuestions": {
+      "A2": "What do you like to do at the weekend?",
+      "B1": "What was the best part of your last weekend?",
+      "B2": "What does a perfect weekend look like for you?"
+    },
+    "questions": [
+      "What do you enjoy about it?",
+      "How often do you do that?",
+      "What else do you like?",
+      "What made you smile this week?",
+      "What would you like to try one day?",
+      "What do you like to do with your friends?",
+      "What is something new you learned recently?",
+      "What are you looking forward to?"
+    ],
+    "hints": [
+      "I really like… because…",
+      "Let's talk about something else, for example…",
+      "What does … mean?",
+      "Can you say that in easier words?"
+    ],
+    "mode": "SMALL_TALK",
+    "maxAnswers": 24,
+    "starters": [
+      {
+        "A2": "What do you like to do at the weekend?",
+        "B1": "What was the best part of your last weekend?",
+        "B2": "What does a perfect weekend look like for you?"
+      },
+      {
+        "A2": "What food do you like the most?",
+        "B1": "What food could you eat every day, and why?",
+        "B2": "If you opened a café, what would you put on the menu?"
+      },
+      {
+        "A2": "What games do you like to play?",
+        "B1": "Which game do you enjoy the most at the moment?",
+        "B2": "What makes a game so good that you want to play it again?"
+      },
+      {
+        "A2": "What music do you like?",
+        "B1": "What song have you listened to a lot recently?",
+        "B2": "How does music change your mood?"
+      },
+      {
+        "A2": "What is your favourite animal?",
+        "B1": "Which animal would you like to have as a pet, and why?",
+        "B2": "If you could understand one animal, which one would you choose?"
+      },
+      {
+        "A2": "What is the weather like today?",
+        "B1": "What do you like to do when it is cold outside?",
+        "B2": "Which season suits you best, and what makes it special?"
+      },
+      {
+        "A2": "What do you like to watch?",
+        "B1": "What funny video or show have you watched recently?",
+        "B2": "What kind of stories do you find hard to stop watching?"
+      },
+      {
+        "A2": "What superpower do you want?",
+        "B1": "If you had a superpower for one day, what would you do?",
+        "B2": "Which superpower would cause more trouble than it is worth?"
+      }
+    ]
   }
 ]

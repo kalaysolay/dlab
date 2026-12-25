@@ -68,6 +68,7 @@ class SpeakingFeedbackService {
             case "holiday_plans"->Set.of("grammar.future","grammar.present_continuous","grammar.present_simple");
             case "favourite_movie"->Set.of("grammar.present_simple","grammar.past_simple");
             case "hotel_booking","store_shopping"->Set.of("grammar.present_simple","grammar.future");
+            case "small_talk"->Set.of("grammar.past_simple","grammar.present_simple","grammar.future");
             default->Set.of();
         };
     }

@@ -78,6 +78,38 @@ class SpeakingIntegrationTest {
     }
 
     @Test
+    void smallTalkRotatesStartersAndHasNoAnswerGoal() throws Exception {
+        String body=createBody().replace("weekend_story","small_talk");
+        var starts=new java.util.HashSet<String>();
+        for(int i=0;i<3;i++) {
+            var session=json(mvc.perform(post(BASE+"/sessions").with(user(STUDENT).roles("STUDENT")).with(csrf())
+                    .header("Idempotency-Key",UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isCreated()).andReturn());
+            starts.add(session.path("firstQuestion").asText());
+            assertThat(session.path("scenario").path("mode").asText()).isEqualTo("SMALL_TALK");
+            // Запасных вопросов восемь, а беседа длиннее: девятый ответ не должен её закончить.
+            for(int n=0;n<9;n++)session=answer(session,UUID.randomUUID(),"Answer "+n);
+            assertThat(session.path("status").asText()).isEqualTo("ACTIVE");
+            assertThat(session.path("turns").get(8).path("questionText").asText()).isNotBlank();
+            mvc.perform(post(BASE+"/sessions/"+session.path("id").asText()+"/finish").with(user(STUDENT).roles("STUDENT")).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"expectedVersion\":"+session.path("version").asLong()+"}")).andExpect(status().isOk());
+        }
+        assertThat(starts).hasSize(3);
+        mvc.perform(get(BASE+"/sessions").with(user(STUDENT).roles("STUDENT")))
+                .andExpect(jsonPath("$[0].title").value("Просто поболтать")).andExpect(jsonPath("$[0].answerGoal").isEmpty());
+    }
+
+    @Test
+    void snapshotsSavedBeforeModesStayOrdinaryLessons() throws Exception {
+        create(UUID.randomUUID());
+        var stored=sessions.findAll().get(0);
+        var old=(com.fasterxml.jackson.databind.node.ObjectNode)mapper.readTree(stored.scenarioSnapshot);
+        old.remove(List.of("mode","maxAnswers","starters"));
+        jdbc.update("update speaking_sessions set scenario_snapshot=? where id=?",mapper.writeValueAsString(old),stored.id);
+        mvc.perform(get(BASE+"/sessions").with(user(STUDENT).roles("STUDENT"))).andExpect(jsonPath("$[0].answerGoal").value(8));
+    }
+
+    @Test
     void duplicateRequestsAreIdempotentButChangedBodiesConflict() throws Exception {
         UUID createKey=UUID.randomUUID();
         var session=create(createKey);
