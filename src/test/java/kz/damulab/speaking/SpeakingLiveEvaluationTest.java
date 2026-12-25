@@ -40,7 +40,7 @@ class SpeakingLiveEvaluationTest {
     @BeforeAll void configure()throws Exception{
         assertThat(provider).isIn(AiProviderCode.OPENAI,AiProviderCode.DEEPSEEK);
         assertThat(System.getenv(provider==AiProviderCode.OPENAI?"OPENAI_API_KEY":"DEEPSEEK_API_KEY")).as("QA key must be explicitly provided in process environment").isNotBlank();
-        assertThat(corpus()).hasSize(50);
+        assertThat(corpus()).hasSize(72);
         var route=routes.findById(AiUsageType.SPEAKING).orElseThrow();route.update(provider,model,"synthetic-live-qa");routes.saveAndFlush(route);
     }
     @BeforeEach void captureSyntheticOnly(){
@@ -53,9 +53,11 @@ class SpeakingLiveEvaluationTest {
         return corpus().stream().filter(c->only==null||only.isBlank()||c.path("id").asText().equals(only)).map(c->Arguments.of(c.path("id").asText(),c));
     }
     private List<JsonNode> corpus()throws Exception{
-        try(var input=getClass().getResourceAsStream("/speaking/evaluation-v2.json")){
-            var root=json.readTree(input);var rows=new ArrayList<JsonNode>();root.forEach(rows::add);return rows;
-        }
+        var rows=new ArrayList<JsonNode>();
+        // Учебные ситуации и свободная беседа имеют разные правила, поэтому и примеры лежат отдельно.
+        for(String name:List.of("evaluation-v2.json","evaluation-small-talk-v1.json"))
+            try(var input=getClass().getResourceAsStream("/speaking/"+name)){json.readTree(input).forEach(rows::add);}
+        return rows;
     }
     @ParameterizedTest(name="{0}") @MethodSource("cases")
     @WithMockUser(username="student@damulab.kz",roles="STUDENT")
@@ -82,7 +84,7 @@ class SpeakingLiveEvaluationTest {
     }
     @AfterAll void saveReport()throws Exception{
         Path file=Path.of("build/qa/speaking/"+(provider==AiProviderCode.OPENAI?"live-evaluation-v2-openai.json":"live-evaluation-v2.json"));Files.createDirectories(file.getParent());
-        json.writerWithDefaultPrettyPrinter().writeValue(file.toFile(),Map.of("model",model,"provider",provider.name(),"promptVersion",LiveSpeakingTutor.REVISION,
+        json.writerWithDefaultPrettyPrinter().writeValue(file.toFile(),Map.of("model",model,"provider",provider.name(),"promptVersion",LiveSpeakingTutor.REVISION+", "+LiveSpeakingTutor.SMALL_TALK_REVISION,
                 "syntheticOnly",true,"results",results,"budget",budget.report(),"checkedAt",java.time.Instant.now()));
     }
 }

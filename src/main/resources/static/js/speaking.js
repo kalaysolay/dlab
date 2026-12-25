@@ -70,6 +70,20 @@
         deleteAll:['Удалить всю историю','Бүкіл тарихты жою'],
         deleteAllConfirm:['Удалить все разговоры и учебные замечания разговорника? Это действие нельзя отменить.','Сөйлесу жаттығуының барлық әңгімелері мен ескертулерін жою керек пе? Бұл әрекетті қайтару мүмкін емес.']
     });
+    Object.assign(words,{
+        chatTitle:['Просто поболтать','Еркін әңгіме'],
+        chatIntro:['Говори о чём хочешь. Тему можно менять в любой момент, ошибки не прерывают разговор.','Қалаған нәрсең туралы сөйлес. Тақырыпты кез келген уақытта ауыстыруға болады, қателер әңгімені бөлмейді.'],
+        chatStart:['Начать болтать','Сөйлесуді бастау'],chatChange:['Изменить','Өзгерту'],
+        lessons:['Или выбери ситуацию','Немесе жағдайды таңда'],
+        chatLive:['Исправления не мешают разговору: полезные фразы покажем в конце.','Түзетулер әңгімеге кедергі болмайды: пайдалы тіркестерді соңында көрсетеміз.'],
+        chatAnswer:['Твоя очередь. Ответь или предложи свою тему','Сенің кезегің. Жауап бер немесе өз тақырыбыңды ұсын'],
+        pauseTitle:['Отлично поболтали!','Тамаша әңгімелестік!'],
+        pauseText:['Можно закончить и посмотреть полезные фразы или поговорить ещё.','Аяқтап, пайдалы тіркестерді көруге немесе тағы сөйлесуге болады.'],
+        pauseMore:['Ещё поболтаем','Тағы сөйлесейік'],pauseFinish:['Закончить и посмотреть','Аяқтап, көру'],
+        phrases:['Фразы на память','Есте сақтайтын тіркестер'],
+        phrasesEmpty:['Замечаний ИИ не нашёл. Это не оценка уровня, просто хорошая беседа.','ЖИ ескерту таппады. Бұл деңгей бағасы емес, жай ғана жақсы әңгіме.'],
+        answers:['Ответов','Жауаптар']
+    });
     if(root.dataset.stt==='deepgram')words.voiceInfo=['До 60 секунд. Запись распознаёт Deepgram без использования для обучения. Проверь текст перед отправкой собеседнику.','60 секундқа дейін. Жазбаны Deepgram оқыту үшін пайдаланбай таниды. Көмекшіге жібермес бұрын мәтінді тексер.'];
     const t = key => words[key]?.[kk ? 1 : 0] || key;
     const skillNames={
@@ -84,6 +98,15 @@
     };
     const skillName=code=>skillNames[code]?.[kk?1:0]||(kk?'Тілдік дағды':'Языковой навык');
     const sessionStatus = value => t(value==='PAUSED_SUPPORT'?'support':value==='ACTIVE'?'inProgress':value==='COMPLETED'?'ended':value==='EXPIRED'?'expired':'finished');
+    const isSmallTalk = scenario => scenario?.mode === 'SMALL_TALK';
+    const levels = [['A2',kk?'Жеңіл':'Проще'],['B1',kk?'Орташа':'Обычно'],['B2',kk?'Күрделі':'Сложнее']];
+    // Уровень запоминается на устройстве: свободная беседа начинается одним нажатием, без экрана настроек.
+    function savedLevel() {
+        let value;try{value=localStorage.getItem('damulab-speaking-level');}catch{/* хранилище может быть запрещено */}
+        return levels.some(([code])=>code===value)?value:'B1';
+    }
+    // Примерно пять минут разговора голосом: один раз предлагаем закончить, но не обрываем.
+    const PAUSE_AFTER=10, keepTalking=new Set();
     const title = s => kk ? s.titleKk : s.titleRu;
     const api = '/api/student/speaking';
     let scenarios = [], current = null, busy = false, draft = '', pending = null, observer;
@@ -379,9 +402,17 @@
 
     function renderCatalog() {
         current = null; clearScreen();
-        screen.append(el('h2','',t('choose')), el('p','',t('intro')));
+        const chat=scenarios.find(isSmallTalk);
+        if(chat){
+            const card=el('section','sp-free');const level=savedLevel();
+            const start=button('💬 '+t('chatStart'),()=>startSession(chat.code,level,kk?'kk':'ru'),true);
+            const setup=el('p','sp-free-level',`${t('level')}: ${levels.find(([code])=>code===level)[1]} · ${level}. `);
+            setup.append(link(t('chatChange'),'#setup/'+chat.code,''));
+            card.append(el('h2','',t('chatTitle')),el('p','',t('chatIntro')),start,setup);
+            screen.append(card,el('h2','sp-lessons',t('lessons')),el('p','',t('intro')));
+        }else screen.append(el('h2','',t('choose')),el('p','',t('intro')));
         const grid = el('section','sp-grid');
-        for (const scenario of scenarios) {
+        for (const scenario of scenarios.filter(s=>!isSmallTalk(s))) {
             const card=el('article','sp-card');
             card.append(el('h2','',title(scenario)), el('small','',scenario.englishTitle),
                 el('p','',kk ? scenario.descriptionKk : scenario.descriptionRu),
@@ -390,6 +421,17 @@
         }
         screen.append(grid);
     }
+    /** Создаёт разговор и открывает его. Потерянный ответ HTTP можно повторить тем же ключом, не создавая вторую сессию. */
+    function startSession(code,level,language) {
+        run(async()=>{
+            const body={scenarioCode:code,level,explanationLanguage:language};
+            const signature=JSON.stringify(body);
+            if (!pending || pending.signature!==signature) pending={signature,key:crypto.randomUUID()};
+            const session=await request('/sessions','POST',body,pending.key);
+            try{localStorage.setItem('damulab-speaking-level',level);}catch{/* хранилище может быть запрещено */}
+            pending=null; draft=''; current=session;queueReplySpeech(session); location.hash='#session/'+session.id;
+        });
+    }
     function renderSetup(code) {
         const scenario=scenarios.find(s => s.code === code);
         if (!scenario) { showError('speaking_not_found'); return; }
@@ -397,8 +439,8 @@
         const card=el('section','sp-setup'); card.append(el('h2','',title(scenario)),el('p','',scenario.englishTitle),
             el('p','',kk ? scenario.descriptionKk : scenario.descriptionRu),el('p','',t('roles')));
         const level=el('select');
-        for (const [value,label] of [['A2',kk?'Жеңіл':'Проще'],['B1',kk?'Орташа':'Обычно'],['B2',kk?'Күрделі':'Сложнее']]) {
-            const option=el('option','',`${label} · ${value}`); option.value=value; option.selected=value==='B1'; level.append(option);
+        for (const [value,label] of levels) {
+            const option=el('option','',`${label} · ${value}`); option.value=value; option.selected=value===savedLevel(); level.append(option);
         }
         const language=el('select');
         for (const [value,label] of [['ru','Русский'],['kk','Қазақша']]) {
@@ -407,14 +449,7 @@
         for (const [label,input] of [[t('level'),level],[t('language'),language]]) {
             const field=el('label','sp-field',label); field.append(input); card.append(field);
         }
-        card.append(button(t('start'),()=>run(async()=>{
-            const body={scenarioCode:code,level:level.value,explanationLanguage:language.value};
-            // Потерянный ответ HTTP можно повторить тем же ключом, не создавая вторую сессию.
-            const signature=JSON.stringify(body);
-            if (!pending || pending.signature!==signature) pending={signature,key:crypto.randomUUID()};
-            const session=await request('/sessions','POST',body,pending.key);
-            pending=null; draft=''; current=session;queueReplySpeech(session); location.hash='#session/'+session.id;
-        }),true)); screen.append(card);
+        card.append(button(t('start'),()=>startSession(code,level.value,language.value),true)); screen.append(card);
     }
 
     function addAgent(chat, reaction, question,session,turnId=null,speakable=!!question) {
@@ -429,7 +464,32 @@
         }
         chat.append(node);
     }
-    function renderSummary(parent,summary) {
+    function noteDetails(session,note,open=false) {
+        const details=el('details','sp-feedback');details.open=open;details.append(el('summary','',`${t(note.kind==='style'?'style':'correction')} · ${skillName(note.skillCode)}`));
+        const change=el('p');change.append(el('del','',note.original),document.createTextNode(' → '),el('strong','',note.corrected));
+        details.append(change,el('p','',note.explanation));
+        if(note.assisted)details.append(el('small','',t('assisted')));
+        if(note.source==='edited')details.append(el('small','',t('editedNote')));
+        if(note.evidence==='suggested')details.append(el('small','',t('suggested')));
+        if(note.evidence==='disputed') details.append(el('small','',t('disputed')));
+        else details.append(button(t('dispute'),()=>run(async()=>{
+            const updated=await request(`/sessions/${session.id}/observations/${note.id}/dispute`,'POST',{expectedVersion:session.version});renderSession(updated);
+        })));
+        return details;
+    }
+    /** До трёх исправлений разного вида: длинный список после дружеской беседы ребёнок читать не станет. */
+    function memorablePhrases(session) {
+        const notes=session.observations.filter(note=>note.evidence!=='disputed');
+        const distinct=notes.filter((note,index)=>notes.findIndex(other=>other.skillCode===note.skillCode)===index);
+        return [...distinct,...notes.filter(note=>!distinct.includes(note))].slice(0,3);
+    }
+    function renderSummary(parent,session) {
+        const summary=session.summary,smallTalk=isSmallTalk(session.scenario);
+        if(smallTalk){
+            const phrases=memorablePhrases(session);parent.append(el('h2','',t('phrases')));
+            if(!phrases.length)parent.append(el('p','',t('phrasesEmpty')));
+            for(const note of phrases)parent.append(noteDetails(session,note,true));
+        }
         parent.append(el('h2','',t('summary')));
         const facts=el('dl','sp-summary-facts');
         const duration=`${Math.floor(summary.audioSeconds/60)}:${String(summary.audioSeconds%60).padStart(2,'0')}`;
@@ -445,29 +505,34 @@
             const focus=el('section','sp-focus');focus.append(el('h3','',t('nextFocus')),
                 el('p','',summary.nextFocus.map(skillName).join(' · ')),el('p','sp-voice-info',t('focusNote')));parent.append(focus);
         }
-        const actions=el('div','sp-actions');actions.append(link(t('practiceAgain'),'#setup/'+summary.nextScenarioCode,'button primary'),link(t('back'),'#catalog'));
+        const actions=el('div','sp-actions');actions.append(smallTalk?button(t('pauseMore'),()=>startSession(session.scenario.code,session.level,session.language),true)
+            :link(t('practiceAgain'),'#setup/'+summary.nextScenarioCode,'button primary'),link(t('back'),'#catalog'));
         parent.append(actions);
+    }
+    function finishSession(session) {
+        run(async()=>{current=await request(`/sessions/${session.id}/finish`,'POST',{expectedVersion:session.version});draft='';clearVoice();renderSession(current);});
     }
     function renderSession(session) {
         const old=screen.querySelector('.sp-chat');
         const previous=old?{top:old.scrollTop,bottom:old.scrollHeight-old.clientHeight-old.scrollTop<32,count:Number(old.dataset.count)}:null;
         current=session; clearScreen();document.body.classList.toggle('sp-live-session',session.status==='ACTIVE'); screen.append(link(t('back'),'#catalog','sp-back'));
         mode.textContent=t(session.providerMode==='LIVE'?'liveMode':'stubMode');
+        const smallTalk=isSmallTalk(session.scenario),chatting=smallTalk&&session.status==='ACTIVE',goal=session.scenario.questions.length;
         const head=el('div','sp-row sp-session-head'); const copy=el('div');
-        copy.append(el('h2','',title(session.scenario)),el('small','',`${session.level} · ${t('accepted')}: ${session.acceptedTurns} / 8`));head.append(copy);
+        copy.append(el('h2','',title(session.scenario)),el('small','',`${session.level} · ${smallTalk?t('answers'):t('accepted')}: ${session.acceptedTurns}${smallTalk?'':' / '+goal}`));head.append(copy);
         if(session.speechAvailable){
             const label=()=>kk?'Автоматты дыбыстау: '+(automaticSpeech?'қосулы':'өшірулі'):'Автоозвучка: '+(automaticSpeech?'включена':'выключена');
             const auto=button(label(),()=>{automaticSpeech=!automaticSpeech;auto.textContent=label();auto.setAttribute('aria-pressed',String(automaticSpeech));if(!automaticSpeech){queuedSpeech=null;speechEpoch++;stopSpeech();}});
             auto.setAttribute('aria-pressed',String(automaticSpeech));head.append(auto);
         }
         if (session.status==='ACTIVE'||session.status==='PAUSED_SUPPORT') head.append(button(t('finish'),()=>{
-                if (window.confirm(t('confirmFinish'))) run(async()=>{current=await request(`/sessions/${session.id}/finish`,'POST',{expectedVersion:session.version});draft='';clearVoice();renderSession(current);});
+                if (window.confirm(t('confirmFinish'))) finishSession(session);
         }));screen.append(head);
-        if(session.status==='ACTIVE'&&session.focusSkills?.length){
+        if(session.status==='ACTIVE'&&!smallTalk&&session.focusSkills?.length){
             const focus=el('section','sp-focus');focus.append(el('strong','',t('practiceFocus')),
                 el('p','',session.focusSkills.map(skillName).join(' · ')));screen.append(focus);
         }
-        const progress=el('div','sp-progress');const bar=el('span');bar.style.width=`${session.acceptedTurns/8*100}%`;progress.append(bar);screen.append(progress);
+        if(!smallTalk){const progress=el('div','sp-progress');const bar=el('span');bar.style.width=`${session.acceptedTurns/goal*100}%`;progress.append(bar);screen.append(progress);}
         const frame=el('section','sp-chat-frame');const chat=el('div','sp-chat');
         chat.tabIndex=0;chat.role='region';chat.setAttribute('aria-label',kk?'Әңгіме тарихы':'История разговора');chat.dataset.count=session.turns.length;
         addAgent(chat,session.openingText,session.firstQuestion,session);
@@ -475,18 +540,8 @@
             const node=el('article','sp-message sp-learner');node.dataset.speaker='learner';
             node.append(el('div','sp-message-label',t(turn.source==='voice'?'voiceSource':turn.source==='edited'?'editedSource':'learner')),
                 el('p','',turn.disposition&&turn.disposition!=='NORMAL'?t('notStored'):(turn.text || t('cleared'))));
-            for (const note of session.observations.filter(o=>o.turnId===turn.id)) {
-                const details=el('details','sp-feedback');details.append(el('summary','',`${t(note.kind==='style'?'style':'correction')} · ${skillName(note.skillCode)}`));
-                const change=el('p');change.append(el('del','',note.original),document.createTextNode(' → '),el('strong','',note.corrected));
-                details.append(change,el('p','',note.explanation));
-                if(note.assisted)details.append(el('small','',t('assisted')));
-                if(note.source==='edited')details.append(el('small','',t('editedNote')));
-                if(note.evidence==='suggested')details.append(el('small','',t('suggested')));
-                if(note.evidence==='disputed') details.append(el('small','',t('disputed')));
-                else details.append(button(t('dispute'),()=>run(async()=>{
-                    const updated=await request(`/sessions/${session.id}/observations/${note.id}/dispute`,'POST',{expectedVersion:session.version});renderSession(updated);
-                })));
-                node.append(details);
+            if(!chatting)for (const note of session.observations.filter(o=>o.turnId===turn.id)) {
+                node.append(noteDetails(session,note));
             }
             chat.append(node);addAgent(chat,turn.reactionText,turn.questionText,session,turn.id,
                 !!turn.questionText||!!turn.reactionText&&turn.disposition==='NORMAL');
@@ -498,10 +553,16 @@
         chat.addEventListener('scroll',update,{passive:true});observer=new ResizeObserver(update);observer.observe(chat);for(const node of chat.children)observer.observe(node);update();
         const composer=el('section','sp-compose');
         if(session.status==='ACTIVE') {
+            // Пока ученик записывает или правит ответ, предложение закончить не отвлекает.
+            if(chatting&&session.acceptedTurns>=PAUSE_AFTER&&!keepTalking.has(session.id)&&!recording&&!voice&&!typing){
+                const pause=el('section','sp-pause');const choice=el('div','sp-actions');
+                choice.append(button(t('pauseMore'),()=>{keepTalking.add(session.id);pause.remove();}),button(t('pauseFinish'),()=>finishSession(session)));
+                pause.append(el('strong','',t('pauseTitle')),el('p','',t('pauseText')),choice);composer.append(pause);
+            }
             voiceControls(composer,session);
             const showText=!recording&&(!session.voiceAvailable||typing||voice?.transcript);
             composer.classList.toggle('sp-compose-editing',!!showText);
-            const label=el('label','sp-field',t(voice?.transcript?'heard':'answer'));const input=el('textarea');input.id='sp-answer';input.maxLength=2000;input.value=draft;
+            const label=el('label','sp-field',t(voice?.transcript?'heard':smallTalk?'chatAnswer':'answer'));const input=el('textarea');input.id='sp-answer';input.maxLength=2000;input.value=draft;
             input.addEventListener('input',()=>{draft=input.value;});label.append(input);composer.append(label);
             label.hidden=!showText;
             const send=button(t(voice?.transcript?'confirmVoice':'send'),()=>run(async()=>{
@@ -532,11 +593,12 @@
             if(session.changeSuggested)actions.append(button(t('change'),()=>run(async()=>{
                 await request(`/sessions/${session.id}/finish`,'POST',{expectedVersion:session.version});clearVoice();draft='';pending=null;location.hash='#catalog';
             })));
-            composer.append(actions,el('p','sp-mode',t(session.providerMode==='LIVE'?'liveInfo':'demo')));
+            composer.append(actions,el('p','sp-mode',t(chatting?'chatLive':session.providerMode==='LIVE'?'liveInfo':'demo')));
         } else {
-            composer.append(el('h2','',sessionStatus(session.status)));
+            // У свободной беседы нет обязательной длины, поэтому «закончен раньше» к ней не относится.
+            composer.append(el('h2','',smallTalk&&session.status==='ENDED'?t('ended'):sessionStatus(session.status)));
             if(session.status==='PAUSED_SUPPORT')composer.append(el('p','',t('supportNote')),link(t('choose'),'#catalog'));
-            else if(session.summary)renderSummary(composer,session.summary);
+            else if(session.summary)renderSummary(composer,session);
         }
         screen.append(composer);
         // Высота истории окончательна только после добавления нижней панели, особенно на телефоне.
@@ -553,7 +615,7 @@
         if(!items.length)screen.append(el('p','',t('empty')));
         for(const item of items){
             const card=el('article','sp-history');const text=el('div');
-            text.append(el('h2','',item.title),el('small','',`${new Date(item.createdAt).toLocaleDateString(kk?'kk-KZ':'ru-RU')} · ${item.acceptedTurns}/8 · ${sessionStatus(item.status)}`));
+            text.append(el('h2','',item.title),el('small','',`${new Date(item.createdAt).toLocaleDateString(kk?'kk-KZ':'ru-RU')} · ${item.answerGoal?`${item.acceptedTurns}/${item.answerGoal}`:`${t('answers')}: ${item.acceptedTurns}`} · ${sessionStatus(item.status)}`));
             card.append(text,link(t('active'),'#session/'+item.id),button(t('delete'),()=>{
                 if(window.confirm(t('deleteConfirm')))run(async()=>{await request('/sessions/'+item.id,'DELETE');await renderHistory();});
             }));screen.append(card);

@@ -26,7 +26,8 @@ public final class SpeakingViews {
     public record Summary(int acceptedAnswers,int totalTurns,int voiceAnswers,int audioSeconds,Integer helpUses,
             List<Difficulty> difficulties,List<String> nextFocus,String nextScenarioCode) {}
     public record SpeechRequest(UUID turnId){}
-    public record HistoryItem(UUID id, String title, String status, int acceptedTurns, OffsetDateTime createdAt) {}
+    public record HistoryItem(UUID id, String title, String status, int acceptedTurns, Integer answerGoal,
+            OffsetDateTime createdAt) {}
     public record Difficulty(String skillCode, long observations, long sessions, OffsetDateTime lastObserved,
             String status) {}
 }

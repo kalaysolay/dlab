@@ -63,11 +63,13 @@ public class SpeakingSessionService {
         var daily = usage.findByStudentIdAndDay(student, day).orElseGet(() -> {
             var value = new SpeakingDailyUsage(); value.studentId=student; value.day=day; return value;
         });
-        var scenario = catalog.find(request.scenarioCode());
+        var scenario = catalog.find(request.scenarioCode())
+                // Тема для начала сдвигается каждый день и с каждым новым разговором, без хранения истории тем.
+                .withStarter((int)(day.toEpochDay()*3)+daily.sessionsStarted);
         daily.sessionsStarted++;
         usage.save(daily);
         var session = new SpeakingSession();
-        if(cloud.isEnabled()){llm.selection();session.providerVersion=LiveSpeakingTutor.REVISION;}
+        if(cloud.isEnabled()){llm.selection();session.providerVersion=LiveSpeakingTutor.revision(scenario);}
         session.studentId=student; session.createRequestId=requestId; session.scenarioCode=scenario.code();
         session.scenarioSnapshot=serialize(scenario); session.level=request.level(); session.language=request.explanationLanguage();
         session.createdAt=now(); session.updatedAt=session.createdAt;
@@ -126,7 +128,7 @@ public class SpeakingSessionService {
             voice.close("CONSUMED"); voice.transcript=null;
         }
         turn.learnerText=normal?text:""; turn.reactionText=reply.reaction();
-        turn.questionText=normal&&session.acceptedTurns+1>=scenario.questions().size()?"":reply.question(); turn.createdAt=now();
+        turn.questionText=normal&&session.acceptedTurns+1>=scenario.answerLimit()?"":reply.question(); turn.createdAt=now();
         turn=turns.saveAndFlush(turn);
         if(normal)feedback.accept(session, turn, reply.feedback(), turn.createdAt);
         // Возврат к тому же вопросу не отменяет уже показанную подсказку: следующий содержательный ответ всё ещё assisted.
@@ -135,7 +137,7 @@ public class SpeakingSessionService {
         else if(reply.disposition().equals("REDIRECT"))session.offTopicCount++;
         session.updatedAt=turn.createdAt;
         if(reply.disposition().equals("SUPPORT"))session.close("PAUSED_SUPPORT",now());
-        else if(session.acceptedTurns>=scenario.questions().size()||session.totalTurns>=12)session.close("COMPLETED",now());
+        else if(session.acceptedTurns>=scenario.answerLimit()||session.totalTurns>=scenario.totalLimit())session.close("COMPLETED",now());
         sessions.flush();
         return view(session);
     }
@@ -152,7 +154,7 @@ public class SpeakingSessionService {
             return new Prepared(null,null,null,view(session));
         }
         requireVersion(session,request.expectedVersion());requireActive(session);voice(request,session);
-        var route=llm.selection();
+        var route=llm.selection();var scenario=snapshot(session);
         var previous=generations.findBySessionIdAndRequestId(id,requestId);
         if(previous.isPresent()&&!previous.get().requestHash.equals(hash))throw conflict("speaking_request_reused");
         generations.findByStudentIdAndActiveSlot(session.studentId,1).ifPresent(old->{
@@ -168,14 +170,14 @@ public class SpeakingSessionService {
         var lease=new SpeakingGeneration();
         lease.studentId=session.studentId;lease.sessionId=id;lease.requestId=requestId;lease.requestHash=hash;
         lease.sessionVersion=session.revision;lease.createdAt=now();lease.expiresAt=now().plusMinutes(3);lease.state="PROCESSING";lease.activeSlot=1;
-        lease.providerCode=route.provider().name();lease.modelName=route.model();lease.promptVersion=LiveSpeakingTutor.REVISION;
+        lease.providerCode=route.provider().name();lease.modelName=route.model();lease.promptVersion=LiveSpeakingTutor.revision(scenario);
         generations.saveAndFlush(lease);
         var history=turns.findBySessionIdOrderBySequenceNo(id).stream().filter(t->t.disposition.equals("NORMAL")&&!t.learnerText.isBlank()).toList();
-        var safeHistory=history.stream().skip(Math.max(0,history.size()-4)).map(t->Map.of("learner",t.learnerText,"assistant",t.reactionText+" "+t.questionText)).toList();
+        var safeHistory=history.stream().skip(Math.max(0,history.size()-(scenario.smallTalk()?8:4))).map(t->Map.of("learner",t.learnerText,"assistant",t.reactionText+" "+t.questionText)).toList();
         String question=turns.findBySessionIdOrderBySequenceNo(id).stream().reduce((a,b)->b).map(t->t.questionText)
-                .orElse(snapshot(session).firstQuestions().get(session.level));
+                .orElse(scenario.firstQuestions().get(session.level));
         var focus=feedback.focus(session.studentId,session.scenarioCode,session.id,now());
-        var context=new LiveSpeakingTutor.Context(snapshot(session),session.level,session.language,question,session.acceptedTurns,safeHistory,request.text().strip(),focus);
+        var context=new LiveSpeakingTutor.Context(scenario,session.level,session.language,question,session.acceptedTurns,safeHistory,request.text().strip(),focus);
         return new Prepared(lease.id,route,context,null);
     }
 
@@ -277,7 +279,12 @@ public class SpeakingSessionService {
     public List<SpeakingViews.HistoryItem> history() {
         Long student=access.student(false).getId();
         return sessions.findTop20ByStudentIdOrderByCreatedAtDesc(student).stream()
-                .map(s -> new SpeakingViews.HistoryItem(s.id, snapshot(s).title(s.language), s.status, s.acceptedTurns, s.createdAt)).toList();
+                .map(s -> {
+                    var scenario=snapshot(s);
+                    // У свободной беседы нет цели по числу ответов, поэтому «из скольки» не показываем.
+                    return new SpeakingViews.HistoryItem(s.id, scenario.title(s.language), s.status, s.acceptedTurns,
+                            scenario.smallTalk()?null:scenario.answerLimit(), s.createdAt);
+                }).toList();
     }
 
     /** Собственная сводка разговорника без записи в школьную skill_mastery. */
@@ -322,7 +329,7 @@ public class SpeakingSessionService {
         }
         return new SpeakingViews.Session(session.id,session.status,session.revision,scenario,session.level,session.language,
                 scenario.opening(),scenario.firstQuestions().get(session.level),session.acceptedTurns,session.providerVersion.equals("stub-v1")?"STUB":"LIVE",
-                transcriber.available(),llm.speechAvailable(),session.offTopicCount>=2,history,notes,focus,summary);
+                transcriber.available(),llm.speechAvailable(),!scenario.smallTalk()&&session.offTopicCount>=2,history,notes,focus,summary);
     }
     private SpeakingScenario snapshot(SpeakingSession session) {
         try { return mapper.readValue(session.scenarioSnapshot, SpeakingScenario.class); }

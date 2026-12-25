@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -17,11 +18,19 @@ public class SpeakingScenarioCatalog {
         try (var stream = new ClassPathResource("speaking/scenarios.json").getInputStream()) {
             scenarios = List.copyOf(mapper.readValue(stream, new TypeReference<List<SpeakingScenario>>() {}));
         }
-        if (scenarios.size() != 5 || scenarios.stream().map(SpeakingScenario::code).distinct().count() != scenarios.size()
-                || scenarios.stream().anyMatch(s -> s.version() < 1 || s.questions().size() != 8
-                    || !s.firstQuestions().keySet().containsAll(List.of("A2", "B1", "B2")))) {
+        var lessons = scenarios.stream().filter(s -> !s.smallTalk()).toList();
+        var smallTalks = scenarios.stream().filter(SpeakingScenario::smallTalk).toList();
+        if (lessons.size() != 5 || smallTalks.size() != 1
+                || scenarios.stream().map(SpeakingScenario::code).distinct().count() != scenarios.size()
+                || scenarios.stream().anyMatch(s -> s.version() < 1 || !everyLevel(s.firstQuestions()))
+                || lessons.stream().anyMatch(s -> s.questions().size() != 8)
+                || smallTalks.stream().anyMatch(s -> s.questions().isEmpty() || s.answerLimit() < 8 || s.answerLimit() > 40
+                    || s.starters() == null || s.starters().isEmpty() || !s.starters().stream().allMatch(SpeakingScenarioCatalog::everyLevel))) {
             throw new IllegalStateException("Invalid speaking scenario catalog");
         }
+    }
+    private static boolean everyLevel(Map<String, String> questions) {
+        return questions != null && questions.keySet().containsAll(List.of("A2", "B1", "B2"));
     }
     public List<SpeakingScenario> list() { return scenarios; }
     public SpeakingScenario find(String code) {
