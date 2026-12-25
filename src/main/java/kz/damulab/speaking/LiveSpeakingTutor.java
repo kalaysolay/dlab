@@ -97,7 +97,7 @@ class LiveSpeakingTutor {
         }
         return new SpeakingTutor.Reply(reaction,question,List.copyOf(notes));
     }
-    private boolean hasNonLatinLetters(String text){
+    static boolean hasNonLatinLetters(String text){
         return text.codePoints().anyMatch(c->Character.isLetter(c)&&Character.UnicodeScript.of(c)!=Character.UnicodeScript.LATIN);
     }
     private String field(JsonNode json,String name,int limit){

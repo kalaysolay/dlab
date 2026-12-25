@@ -13,6 +13,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @Transactional
 public class SpeakingSessionService {
+    /** Восемь полных разговоров в день: вступление и семь вопросов с реакцией, плюс последняя реплика. */
+    private static final int MAX_DAILY_SPEECH=72;
     private final SpeakingAccess access;
     private final SpeakingScenarioCatalog catalog;
     private final SpeakingSessionRepository sessions;
@@ -192,12 +194,18 @@ public class SpeakingSessionService {
     public String speechText(UUID id,UUID turnId){
         var session=owned(id,true);String question;
         if(turnId==null)question=snapshot(session).opening()+"\n\n"+snapshot(session).firstQuestions().get(session.level);
-        else question=turns.findById(turnId).filter(t->t.sessionId.equals(id)&&!t.questionText.isBlank())
-                .map(t->t.reactionText+"\n\n"+t.questionText).orElseThrow(SpeakingSessionService::missing);
+        else question=turns.findById(turnId).filter(t->t.sessionId.equals(id)&&!t.disposition.equals("SUPPORT"))
+                .map(SpeakingSessionService::spokenText).orElseThrow(SpeakingSessionService::missing);
         if(question.isBlank())throw missing();
         var daily=daily(session.studentId);
-        if(daily.speechCalls>=32)throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"speaking_speech_daily_limit");
+        if(daily.speechCalls>=MAX_DAILY_SPEECH)throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"speaking_speech_daily_limit");
         daily.speechCalls++;usage.save(daily);return question;
+    }
+    /** Последняя реплика беседы состоит из одной реакции без вопроса, её тоже нужно озвучить. */
+    private static String spokenText(SpeakingTurn turn){
+        // Голос английский: русскую или казахскую подсказку о личных данных он прочитает неразборчиво, оставляем её текстом.
+        String reaction=LiveSpeakingTutor.hasNonLatinLetters(turn.reactionText)?"":turn.reactionText;
+        return (reaction+"\n\n"+turn.questionText).strip();
     }
     private SpeakingDailyUsage daily(Long student){
         var day=LocalDate.now(clock.withZone(ZoneId.of("Asia/Qyzylorda")));

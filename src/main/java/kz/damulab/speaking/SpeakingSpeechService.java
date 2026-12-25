@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
-import kz.damulab.ai.AiProviderProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -14,16 +13,15 @@ import org.springframework.web.server.ResponseStatusException;
 class SpeakingSpeechService {
     private final SpeakingSessionService sessions;
     private final SpeakingLlmClient llm;
-    private final AiProviderProperties providers;
     private final SpeakingCloudProperties cloud;
     private final SpeakingHttp http;
     private final ObjectMapper mapper;
     private final ConcurrentHashMap<String,Cached> cache=new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID,Long> deleted=new ConcurrentHashMap<>();
     private final Semaphore slots=new Semaphore(2);
-    SpeakingSpeechService(SpeakingSessionService sessions,SpeakingLlmClient llm,AiProviderProperties providers,
+    SpeakingSpeechService(SpeakingSessionService sessions,SpeakingLlmClient llm,
             SpeakingCloudProperties cloud,SpeakingHttp http,ObjectMapper mapper){
-        this.sessions=sessions;this.llm=llm;this.providers=providers;this.cloud=cloud;this.http=http;this.mapper=mapper;
+        this.sessions=sessions;this.llm=llm;this.cloud=cloud;this.http=http;this.mapper=mapper;
     }
     byte[] speak(UUID id,UUID turnId){
         if(!llm.speechAvailable())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"speaking_speech_unavailable");
@@ -34,9 +32,11 @@ class SpeakingSpeechService {
         Cached old=cache.get(key);if(old!=null)return old.bytes();
         if(!slots.tryAcquire())throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"speaking_provider_busy");
         try{
-            String base=providers.getOpenai().getBaseUrl().replaceAll("/+$","");
-            byte[] audio=http.post(SpeakingMetrics.Stage.TTS,"OPENAI:"+cloud.getSpeechModel(),base+(base.endsWith("/v1")?"":"/v1")+"/audio/speech","Bearer "+providers.getOpenai().getApiKey(),
-                    "application/json",mapper.writeValueAsBytes(Map.of("model",cloud.getSpeechModel(),"voice","alloy","input",text,"response_format","mp3")),1024*1024);
+            // Голос задаётся именем модели Aura-2. Как и при распознавании, запрещаем использовать текст для обучения.
+            String base=cloud.getDeepgramUrl().replaceAll("/+$","");
+            byte[] audio=http.post(SpeakingMetrics.Stage.TTS,"DEEPGRAM:"+cloud.getSpeechModel(),
+                    base+"/v1/speak?model="+cloud.getSpeechModel()+"&encoding=mp3&mip_opt_out=true","Token "+cloud.getDeepgramKey(),
+                    "application/json",mapper.writeValueAsBytes(Map.of("text",text)),1024*1024);
             if(audio.length<100 || !(audio[0]=='I'&&audio[1]=='D'&&audio[2]=='3'
                     || audio[0]==(byte)0xff&&(audio[1]&0xe0)==0xe0))throw new IllegalStateException();
             // Кэш только в памяти и не больше 32 вопросов. Повтор/замедление в браузере используют тот же Blob.

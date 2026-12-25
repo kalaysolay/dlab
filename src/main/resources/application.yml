@@ -66,9 +66,9 @@ damulab:
     budget:
       student-daily-usd: ${SPEAKING_BUDGET_STUDENT_USD:3.00}
       module-daily-usd: ${SPEAKING_BUDGET_MODULE_USD:20.00}
-      llm-reserve-usd: ${SPEAKING_RESERVE_LLM_USD:0.05}
-      stt-reserve-usd: ${SPEAKING_RESERVE_STT_USD:0.02}
-      speech-reserve-usd: ${SPEAKING_RESERVE_SPEECH_USD:0.10}
+      llm-reserve-usd: ${SPEAKING_RESERVE_LLM_USD:0.005}
+      stt-reserve-usd: ${SPEAKING_RESERVE_STT_USD:0.005}
+      speech-reserve-usd: ${SPEAKING_RESERVE_SPEECH_USD:0.03}
       approved-llm-models: ${SPEAKING_PRICED_LLM_MODELS:OPENAI:gpt-4.1-mini,DEEPSEEK:deepseek-flash}
     # Офлайн ASR: включается только с локальными whisper.cpp, FFmpeg и моделью.
     voice:
@@ -80,7 +80,7 @@ damulab:
     cloud:
       enabled: ${SPEAKING_CLOUD_ENABLED:false}
       speech-enabled: ${SPEAKING_SPEECH_ENABLED:false}
-      speech-model: ${SPEAKING_SPEECH_MODEL:gpt-4o-mini-tts}
+      speech-model: ${SPEAKING_SPEECH_MODEL:aura-2-cordelia-en}
       deepgram-key: ${STT_API_KEY_DEEPGRAM:}
       deepgram-url: ${SPEAKING_DEEPGRAM_URL:https://api.deepgram.com}
   # ИИ-репетитор и ИИ-подсказка в поиске. Поиск по урокам работает и при выключенном флаге.

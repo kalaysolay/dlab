@@ -30,8 +30,7 @@ class SpeakingLlmClient {
         return route;
     }
     void ensureEnabled(){if(!cloud.isEnabled()||!providers.isRealProvidersEnabled())throw unavailable();}
-    boolean speechAvailable(){return cloud.isSpeechEnabled()&&providers.isRealProvidersEnabled()
-            &&providers.getOpenai().getApiKey()!=null&&!providers.getOpenai().getApiKey().isBlank();}
+    boolean speechAvailable(){return cloud.isSpeechConfigured()&&providers.isRealProvidersEnabled();}
     JsonNode json(AiRuntimeSelection route,String system,Object user,SpeakingMetrics.Stage stage){
         try{
             var body=new LinkedHashMap<String,Object>();body.put("model",route.model());
