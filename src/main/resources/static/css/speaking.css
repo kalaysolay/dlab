@@ -56,6 +56,13 @@
 @media(max-width:700px){.sp-free{padding:18px}.sp-free .button{justify-self:stretch}.sp-grid{grid-template-columns:1fr}.sp-heading{flex-wrap:wrap}.sp-card{padding:18px}.sp-setup{padding:18px}.sp-message{padding:16px}.sp-learner{margin-left:22px}.sp-compose{padding:16px}.sp-session-head .button{font-size:12px;padding:8px}.sp-heading h1{font-size:24px}}
 @media(prefers-reduced-motion:reduce){.speaking-page *{scroll-behavior:auto!important}}
 
+/* Барс-собеседник: рисунок обрезается по краям сцены и никогда не вытесняет историю и кнопки ответа. */
+.sp-stage{position:relative;max-width:850px;height:240px;margin:14px auto;border-radius:14px;overflow:hidden;background:#a9d3f5}
+.sp-stage svg{display:block;width:100%;height:100%}
+.sp-stage-label{position:absolute;left:10px;top:10px;padding:4px 12px;border-radius:16px;background:white;color:#1d1840;font-size:13px;font-weight:800}
+.sp-stage-hide{position:absolute;right:0;top:0;width:44px;height:44px;border:0;background:transparent;color:#1d1840;font-size:24px;line-height:1;cursor:pointer}
+.sp-stage-hide:focus-visible{outline:3px solid var(--primary);outline-offset:-4px;border-radius:14px}
+
 /* В живом мобильном разговоре прокручивается история, а панель ответа занимает своё место снизу.
    Внешней прокрутки страницы нет: жест над сообщениями больше не мешает добраться до микрофона. */
 @media(max-width:700px){
@@ -78,6 +85,17 @@
     .sp-live-session .sp-focus p{margin:0}
     .sp-live-session .sp-chat-frame{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;margin:0}
     .sp-live-session .sp-chat{flex:1;min-height:0;max-height:none;overscroll-behavior-y:contain;padding:4px}
+    .sp-live-session .sp-stage{flex:0 1 auto;min-height:0;width:100%;height:clamp(110px,24vh,210px);margin:4px 0 8px}
+    .sp-live-session .sp-stage-small{height:96px}
+    .sp-short-viewport .sp-live-session .sp-stage{display:none}
+    /* Место для барса берём у служебных строк, а не у реплик: история не ниже 140px, рисунок сжимается первым. */
+    .sp-with-character .sp-chat-frame{min-height:140px}
+    .sp-with-character .sp-jump{position:absolute;right:6px;bottom:6px;margin:0;width:44px;height:44px;padding:0;font-size:0}
+    .sp-with-character .sp-jump::before{content:"↓";font-size:20px}
+    .sp-with-character .sp-session-head>div{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+    .sp-with-character .sp-session-head h2{margin:0}
+    /* Пояснения уже прочитаны перед первым ответом этой беседы. */
+    .sp-with-character.sp-answered .sp-voice>.sp-voice-info,.sp-with-character.sp-answered .sp-compose>.sp-mode{display:none}
     .sp-live-session .sp-jump{flex-shrink:0;min-height:36px;padding:6px 12px;margin:4px 0 4px auto}
     .sp-live-session .sp-compose{flex-shrink:0;width:100%;max-height:55%;overflow-y:auto;margin:8px 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0;box-shadow:0 -5px 18px #1720330a}
     .sp-live-session .sp-pause{padding:10px;margin-bottom:8px}.sp-live-session .sp-pause p{margin:4px 0 8px;font-size:12px}

@@ -84,6 +84,12 @@
         phrasesEmpty:['Замечаний ИИ не нашёл. Это не оценка уровня, просто хорошая беседа.','ЖИ ескерту таппады. Бұл деңгей бағасы емес, жай ғана жақсы әңгіме.'],
         answers:['Ответов','Жауаптар']
     });
+    Object.assign(words,{
+        pose_idle:['Твоя очередь','Сенің кезегің'],pose_listen:['Слушаю','Тыңдап тұрмын'],pose_think:['Думаю','Ойланып жатырмын'],
+        pose_talk:['Говорю','Айтып жатырмын'],pose_happy:['Отлично поговорили!','Тамаша әңгімелестік!'],pose_near:['Сделаем паузу','Үзіліс жасайық'],
+        poseCheck:['Проверь текст','Мәтінді тексер'],
+        hideCharacter:['Скрыть барса','Барысты жасыру'],showCharacter:['Показать барса','Барысты көрсету']
+    });
     if(root.dataset.stt==='deepgram')words.voiceInfo=['До 60 секунд. Запись распознаёт Deepgram без использования для обучения. Проверь текст перед отправкой собеседнику.','60 секундқа дейін. Жазбаны Deepgram оқыту үшін пайдаланбай таниды. Көмекшіге жібермес бұрын мәтінді тексер.'];
     const t = key => words[key]?.[kk ? 1 : 0] || key;
     const skillNames={
@@ -118,6 +124,17 @@
     // Один плеер сохраняет полученное по нажатию разрешение на звук между репликами (важно для Safari).
     const speaker=new Audio();
     const speechCache=new Map();
+    // Барс украшает разговор, но не нужен для него: без файла рисунка или при скрытии всё остальное работает.
+    const character=window.SpeakingCharacter?.create(speaker),mouthTracks=new Map();
+    const stage=el('div','sp-stage'),stageLabel=el('span','sp-stage-label');
+    let characterHidden=false,thinking=false,justFinished=null;
+    try{characterHidden=localStorage.getItem('damulab-speaking-character')==='hidden';}catch{/* хранилище может быть запрещено */}
+    if(character){
+        const hide=el('button','sp-stage-hide','×');hide.type='button';hide.title=t('hideCharacter');hide.setAttribute('aria-label',t('hideCharacter'));
+        hide.addEventListener('click',()=>showCharacter(false));stageLabel.setAttribute('aria-hidden','true');
+        stage.append(character.element,stageLabel,hide);
+        for(const name of ['playing','pause','ended'])speaker.addEventListener(name,()=>updateCharacter());
+    }
     const mode=document.querySelector('#sp-mode');
     mode.textContent=t(root.dataset.live==='true'?'liveMode':'stubMode');
     const csrf = document.querySelector('meta[name="_csrf"]')?.content;
@@ -141,6 +158,8 @@
         busy = value; root.setAttribute('aria-busy', String(value));
         screen.querySelectorAll('button, textarea, select, input').forEach(node => node.disabled = value);
         status.textContent = value ? t('busy') : '';
+        if(!value)thinking=false;
+        updateCharacter();
     }
     function showError(code) {
         const messages = {
@@ -231,8 +250,32 @@
             renderSession(latest);
         });
     }
+    function showCharacter(visible) {
+        characterHidden=!visible;
+        try{localStorage.setItem('damulab-speaking-character',visible?'shown':'hidden');}catch{/* хранилище может быть запрещено */}
+        placeCharacter();
+    }
+    /** Барс виден в идущем разговоре, на паузе поддержки и в только что законченной беседе, но не в старой истории. */
+    function placeCharacter() {
+        const head=screen.querySelector('.sp-session-head');
+        document.body.classList.remove('sp-with-character');
+        const wanted=!!character&&!!head&&!!current&&(['ACTIVE','PAUSED_SUPPORT'].includes(current.status)||justFinished===current.id);
+        screen.querySelector('.sp-stage-show')?.remove();
+        if(wanted&&!characterHidden){screen.querySelector('.sp-chat-frame').before(stage);updateCharacter();
+            document.body.classList.toggle('sp-with-character',current.status==='ACTIVE');document.body.classList.toggle('sp-answered',current.acceptedTurns>0);}
+        else {
+            stage.remove();
+            if(wanted){const show=el('button','button sp-stage-show',t('showCharacter'));show.type='button';show.addEventListener('click',()=>showCharacter(true));head.append(show);}
+        }
+    }
+    function updateCharacter() {
+        if(!stage.isConnected||!current)return;
+        const value=current.status==='PAUSED_SUPPORT'?'near':playing&&!speaker.paused&&!speaker.ended?'talk':recording?.recorder?'listen':thinking?'think':justFinished===current.id?'happy':'idle';
+        character.setMode(value);
+        stageLabel.textContent=t(value==='idle'&&voice?.transcript?'poseCheck':'pose_'+value);
+    }
     function clearScreen() {
-        document.body.classList.remove('sp-live-session');
+        document.body.classList.remove('sp-live-session','sp-with-character');
         stopSpeech();
         observer?.disconnect();
         screen.querySelectorAll('audio').forEach(audio=>{audio.pause();audio.removeAttribute('src');audio.load();});
@@ -244,7 +287,7 @@
         if(status.textContent===t('voicing'))status.textContent='';
         if(playing){playing.pause();playing.removeAttribute('src');playing.load();playing=null;}
     }
-    function clearSpeech(){speechEpoch++;stopSpeech();for(const url of speechCache.values())URL.revokeObjectURL(url);speechCache.clear();}
+    function clearSpeech(){speechEpoch++;stopSpeech();for(const url of speechCache.values())URL.revokeObjectURL(url);speechCache.clear();mouthTracks.clear();}
     function queueReplySpeech(session,turnId=null){
         if(automaticSpeech&&session.speechAvailable&&session.status!=='PAUSED_SUPPORT')queuedSpeech={session,turnId};
     }
@@ -273,9 +316,11 @@
                 if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.code||'speaking_speech_unavailable');}
                 const blob=await response.blob();if(epoch!==speechEpoch)return;
                 url=URL.createObjectURL(blob);speechCache.set(key,url);
+                // Рот готовится параллельно и не задерживает голос.
+                if(character)window.SpeakingCharacter.mouthTrack(blob).then(track=>{if(speechCache.get(key)===url){mouthTracks.set(key,track);if(playing?.src===url)character.setTrack(track);}},()=>{});
             }
             if(epoch!==speechEpoch)return;
-            screen.querySelectorAll('audio').forEach(audio=>audio.pause());playing=speaker;playing.src=url;playing.playbackRate=slow?0.75:1;
+            screen.querySelectorAll('audio').forEach(audio=>audio.pause());playing=speaker;playing.src=url;character?.setTrack(mouthTracks.get(key)||null);playing.playbackRate=slow?0.75:1;
             try{await playing.play();}catch(failure){throw new Error('speech_play');}
         }catch(failure){
             // Отменённая или вытесненная озвучка не ошибка: ребёнок уже перешёл к следующему действию.
@@ -302,7 +347,7 @@
         if(!voice || voice.blob!==blob)voice={blob,key:crypto.randomUUID(),url:URL.createObjectURL(blob),version:session.version};
         const attempt=voice;
         await run(async()=>{
-            attempt.failed=false;
+            attempt.failed=false;thinking=true;
             renderSession(session);status.textContent=t('recognizing');
             try {
                 const response=await fetch(`${api}/sessions/${session.id}/transcriptions?expectedVersion=${attempt.version}`,{
@@ -510,11 +555,13 @@
         parent.append(actions);
     }
     function finishSession(session) {
-        run(async()=>{current=await request(`/sessions/${session.id}/finish`,'POST',{expectedVersion:session.version});draft='';clearVoice();renderSession(current);});
+        run(async()=>{const finished=await request(`/sessions/${session.id}/finish`,'POST',{expectedVersion:session.version});draft='';clearVoice();renderSession(finished);});
     }
     function renderSession(session) {
         const old=screen.querySelector('.sp-chat');
         const previous=old?{top:old.scrollTop,bottom:old.scrollHeight-old.clientHeight-old.scrollTop<32,count:Number(old.dataset.count)}:null;
+        // Радость уместна, только если разговор закончился сейчас, на глазах у ребёнка.
+        if(current?.id===session.id&&current.status==='ACTIVE'&&['COMPLETED','ENDED'].includes(session.status))justFinished=session.id;
         current=session; clearScreen();document.body.classList.toggle('sp-live-session',session.status==='ACTIVE'); screen.append(link(t('back'),'#catalog','sp-back'));
         mode.textContent=t(session.providerMode==='LIVE'?'liveMode':'stubMode');
         const smallTalk=isSmallTalk(session.scenario),chatting=smallTalk&&session.status==='ACTIVE',goal=session.scenario.questions.length;
@@ -556,7 +603,7 @@
             // Пока ученик записывает или правит ответ, предложение закончить не отвлекает.
             if(chatting&&session.acceptedTurns>=PAUSE_AFTER&&!keepTalking.has(session.id)&&!recording&&!voice&&!typing){
                 const pause=el('section','sp-pause');const choice=el('div','sp-actions');
-                choice.append(button(t('pauseMore'),()=>{keepTalking.add(session.id);pause.remove();}),button(t('pauseFinish'),()=>finishSession(session)));
+                choice.append(button(t('pauseMore'),()=>{keepTalking.add(session.id);pause.remove();stage.classList.remove('sp-stage-small');}),button(t('pauseFinish'),()=>finishSession(session)));
                 pause.append(el('strong','',t('pauseTitle')),el('p','',t('pauseText')),choice);composer.append(pause);
             }
             voiceControls(composer,session);
@@ -567,7 +614,7 @@
             label.hidden=!showText;
             const send=button(t(voice?.transcript?'confirmVoice':'send'),()=>run(async()=>{
                 const text=input.value.trim();if(!text)return;
-                stopSpeech();
+                stopSpeech();thinking=true;updateCharacter();
                 if(session.providerMode==='LIVE')status.textContent=t('thinking');
                 const path=`/sessions/${session.id}/turns`;
                 const voiceAttemptId=voice?.transcript?.id||null;
@@ -600,7 +647,7 @@
             if(session.status==='PAUSED_SUPPORT')composer.append(el('p','',t('supportNote')),link(t('choose'),'#catalog'));
             else if(session.summary)renderSummary(composer,session);
         }
-        screen.append(composer);
+        screen.append(composer);stage.classList.toggle('sp-stage-small',!!composer.querySelector('.sp-pause')||composer.classList.contains('sp-compose-editing'));placeCharacter();
         // Высота истории окончательна только после добавления нижней панели, особенно на телефоне.
         chat.scrollTop=previous?(previous.bottom?chat.scrollHeight:previous.top):(session.turns.length?chat.scrollHeight:0);update();
     }
