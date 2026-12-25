@@ -79,6 +79,8 @@ damulab:
       model: ${SPEAKING_WHISPER_MODEL:}
     cloud:
       enabled: ${SPEAKING_CLOUD_ENABLED:false}
+      # Ответ готовится одновременно с проверкой реплики; непроверенное ученику не показывается.
+      parallel-dialogue: ${SPEAKING_PARALLEL_DIALOGUE:true}
       speech-enabled: ${SPEAKING_SPEECH_ENABLED:false}
       speech-model: ${SPEAKING_SPEECH_MODEL:aura-2-cordelia-en}
       deepgram-key: ${STT_API_KEY_DEEPGRAM:}

@@ -88,6 +88,8 @@
         pose_idle:['Твоя очередь','Сенің кезегің'],pose_listen:['Слушаю','Тыңдап тұрмын'],pose_think:['Думаю','Ойланып жатырмын'],
         pose_talk:['Говорю','Айтып жатырмын'],pose_happy:['Отлично поговорили!','Тамаша әңгімелестік!'],pose_near:['Сделаем паузу','Үзіліс жасайық'],
         poseCheck:['Проверь текст','Мәтінді тексер'],
+        autoSend:['Отправлять автоматически','Автоматты түрде жіберу'],
+        autoSendIn:['Отправлю через','Жіберілуіне'],autoSendStop:['Исправить текст','Мәтінді түзету'],
         hideCharacter:['Скрыть барса','Барысты жасыру'],showCharacter:['Показать барса','Барысты көрсету']
     });
     if(root.dataset.stt==='deepgram')words.voiceInfo=['До 60 секунд. Запись распознаёт Deepgram без использования для обучения. Проверь текст перед отправкой собеседнику.','60 секундқа дейін. Жазбаны Deepgram оқыту үшін пайдаланбай таниды. Көмекшіге жібермес бұрын мәтінді тексер.'];
@@ -160,6 +162,7 @@
         status.textContent = value ? t('busy') : '';
         if(!value)thinking=false;
         updateCharacter();
+        if(!value&&autoSendNow){const begin=autoSendNow;autoSendNow=null;begin();}
     }
     function showError(code) {
         const messages = {
@@ -274,7 +277,31 @@
         character.setMode(value);
         stageLabel.textContent=t(value==='idle'&&voice?.transcript?'poseCheck':'pose_'+value);
     }
+    /**
+     * В свободной беседе распознанный ответ уходит сам: три секунды и время на чтение длинного текста.
+     * Любое касание панели останавливает отсчёт, а галочка отключает его насовсем.
+     */
+    let autoSend=true,countdown=null,autoSendNow=null;
+    try{autoSend=localStorage.getItem('damulab-speaking-auto-send')!=='off';}catch{/* хранилище может быть запрещено */}
+    function stopCountdown() {
+        if(!countdown)return;
+        clearInterval(countdown.timer);
+        // Место кнопки сохраняем: иначе «Верно, ответить» сдвинется из-под пальца во время нажатия.
+        countdown.stop.style.visibility='hidden';countdown.send.textContent=t('confirmVoice');countdown=null;
+    }
+    function startCountdown(composer,send,input) {
+        const stop=button(t('autoSendStop'),()=>{stopCountdown();input.focus();});send.before(stop);
+        const until=Date.now()+Math.min(8000,3000+input.value.length*12);
+        const tick=()=>{
+            const left=Math.ceil((until-Date.now())/1000);
+            if(left<=0){stopCountdown();if(!busy&&!document.hidden&&send.isConnected)send.click();return;}
+            send.textContent=`${t('confirmVoice')} · ${t('autoSendIn')} ${left} с`;
+        };
+        countdown={send,stop,timer:setInterval(tick,200)};tick();
+        for(const name of ['pointerdown','keydown','input'])composer.addEventListener(name,event=>{if(event.target!==stop)stopCountdown();},{once:true});
+    }
     function clearScreen() {
+        stopCountdown();autoSendNow=null;
         document.body.classList.remove('sp-live-session','sp-with-character');
         stopSpeech();
         observer?.disconnect();
@@ -356,7 +383,7 @@
                 const result=await response.json().catch(()=>({}));
                 if(!response.ok){const failure=new Error(result.code||'network');failure.status=response.status;throw failure;}
                 if(epoch!==voiceEpoch||hash!==location.hash)return;
-                attempt.transcript=result;draft=result.text;pending=null;typing=true;renderSession(session);
+                attempt.transcript=result;attempt.fresh=true;draft=result.text;pending=null;typing=true;renderSession(session);
             } catch(failure) {
                 if(epoch!==voiceEpoch||hash!==location.hash)return;
                 if(['speaking_version_conflict','speaking_session_closed'].includes(failure.message)) {
@@ -628,7 +655,12 @@
                     if(failure.status>=400&&failure.status<500){pending=null;current=await request('/sessions/'+session.id);renderSession(current);}
                     throw failure;
                 }
-            }),true);send.hidden=!showText;composer.append(send);
+            }),true);send.classList.add('sp-send');send.hidden=!showText;composer.append(send);
+            if(smallTalk&&voice?.transcript){
+                const label=el('label','sp-auto-send'),box=el('input');box.type='checkbox';box.id='sp-auto-send';box.checked=autoSend;
+                box.addEventListener('change',()=>{autoSend=box.checked;try{localStorage.setItem('damulab-speaking-auto-send',autoSend?'on':'off');}catch{/* хранилище может быть запрещено */}});
+                label.append(box,document.createTextNode(t('autoSend')));composer.append(label);
+            }
             const actions=el('div','sp-actions');actions.append(button(t('hint'),()=>run(async()=>{
                 const previousHelp=composer.querySelector('.sp-help');if(previousHelp){previousHelp.remove();return;}
                 const updated=await request(`/sessions/${session.id}/help`,'POST',{expectedVersion:session.version});clearVoice();renderSession(updated);
@@ -647,6 +679,8 @@
             if(session.status==='PAUSED_SUPPORT')composer.append(el('p','',t('supportNote')),link(t('choose'),'#catalog'));
             else if(session.summary)renderSummary(composer,session);
         }
+        // Отсчёт начинается один раз для каждой записи: перерисовка экрана не отправит текст, который ребёнок уже правит.
+        if(smallTalk&&autoSend&&voice?.transcript&&voice.fresh){voice.fresh=false;autoSendNow=()=>startCountdown(composer,composer.querySelector('.sp-send'),composer.querySelector('#sp-answer'));}
         screen.append(composer);stage.classList.toggle('sp-stage-small',!!composer.querySelector('.sp-pause')||composer.classList.contains('sp-compose-editing'));placeCharacter();
         // Высота истории окончательна только после добавления нижней панели, особенно на телефоне.
         chat.scrollTop=previous?(previous.bottom?chat.scrollHeight:previous.top):(session.turns.length?chat.scrollHeight:0);update();
@@ -688,6 +722,7 @@
     });
     document.addEventListener('visibilitychange',()=>{
         if(document.hidden){queuedSpeech=null;speechEpoch++;stopSpeech();}
+        if(document.hidden)stopCountdown();
         if(document.hidden&&recording)cancelRecording(current,'interrupted');
         if(!document.hidden){needsSync=true;synchronizeSession();}
     });

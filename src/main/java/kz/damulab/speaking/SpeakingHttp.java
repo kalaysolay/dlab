@@ -17,7 +17,8 @@ import org.springframework.http.HttpStatus;
 class SpeakingHttp {
     private final SpeakingBudgetService budget;
     private final SpeakingMetrics metrics;
-    private final Semaphore slots=new Semaphore(5,true);
+    // Один ответ занимает до двух мест сразу: проверка реплики и подготовка ответа идут вместе.
+    private final Semaphore slots=new Semaphore(10,true);
     SpeakingHttp(SpeakingBudgetService budget,SpeakingMetrics metrics){this.budget=budget;this.metrics=metrics;}
     private final HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
             .followRedirects(HttpClient.Redirect.NEVER).build();

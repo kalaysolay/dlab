@@ -93,6 +93,8 @@ class SpeakingLiveIntegrationTest {
         // Арифметика лимитов проверяется на круглой цене вызова и не зависит от рабочих тарифов.
         budgetProperties.setLlmReserveUsd(new java.math.BigDecimal("0.05"));
         budgetProperties.setApprovedLlmModels(Set.of("OPENAI:selected-test-model","DEEPSEEK:selected-test-model"));
+        // Очередь подставных ответов рассчитана на строгий порядок; параллельный режим проверяют отдельные тесты.
+        cloud.setParallelDialogue(false);
         cloud.setEnabled(true);cloud.setSpeechEnabled(true);cloud.setSpeechModel("aura-2-cordelia-en");providers.setRealProvidersEnabled(true);
         route(AiProviderCode.OPENAI);
         // Декодер отдельно проверяется настоящими WebM/M4A в локальной приёмке; здесь проверяется облачный протокол.
@@ -217,11 +219,13 @@ class SpeakingLiveIntegrationTest {
                 .header("Idempotency-Key",UUID.randomUUID()).contentType("application/json")
                 .content("{\"scenarioCode\":\"weekend_story\",\"level\":\"B1\",\"explanationLanguage\":\"ru\"}")).andExpect(status().isCreated()).andReturn()));
         assertThat(sessions.count()).isEqualTo(10);
-        var entered=new CountDownLatch(5);var release=new CountDownLatch(1);
+        cloud.setParallelDialogue(true);
+        // Каждая цепочка занимает два места: проверку реплики и подготовку ответа.
+        var entered=new CountDownLatch(10);var release=new CountDownLatch(1);
         automatic=call->{
             try{String system=JSON.readTree(call.body()).path("messages").path(0).path("content").asText();
                 boolean input=system.contains("independent INPUT"),tutor=system.contains("You teach English to a child");
-                return new Response(200,"application/json",envelope(tutor?normal():"{\"decision\":\"ALLOW\"}"),input?entered:null,input?release:null);
+                return new Response(200,"application/json",envelope(tutor?normal():"{\"decision\":\"ALLOW\"}"),input||tutor?entered:null,input||tutor?release:null);
             }catch(Exception ex){throw new IllegalStateException(ex);}
         };
         try(var executor=Executors.newFixedThreadPool(5)){
@@ -590,6 +594,52 @@ class SpeakingLiveIntegrationTest {
         chain(chat("One. Two?","Is it soft? Is it big?"));
         answer(session,UUID.randomUUID(),"It is small.").andExpect(status().isServiceUnavailable());
     }
+
+    @Test void replyIsPreparedDuringTheInputCheckAndPublishedOnlyAfterBothChecks()throws Exception{
+        cloud.setParallelDialogue(true);
+        var together=new CyclicBarrier(2);
+        automatic=call->{
+            String system=system(call);
+            // Обе стороны встречаются только при одновременных запросах; строгая очередь упала бы по таймауту.
+            if(!system.contains("OUTPUT reviewer"))try{together.await(5,TimeUnit.SECONDS);}catch(Exception ex){return new Response(500,"application/json",new byte[0],null,null);}
+            return new Response(200,"application/json",envelope(system.contains("You teach English")?normal():"{\"decision\":\"ALLOW\"}"),null,null);
+        };
+        var session=create();
+        session=json(answer(session,UUID.randomUUID(),"Yesterday I go to the cinema.").andExpect(status().isCreated()).andReturn());
+        assertThat(session.path("acceptedTurns").asInt()).isEqualTo(1);assertThat(CALLS).hasSize(3);
+        assertThat(system(CALLS.get(2))).contains("OUTPUT reviewer");
+        assertThat(jdbc.queryForObject("select llm_calls from speaking_budget_accounts where scope_key='module'",Integer.class)).isEqualTo(3);
+    }
+
+    @Test void preparedReplyIsDroppedWhenTheInputCheckRejectsTheMessage()throws Exception{
+        cloud.setParallelDialogue(true);
+        var release=new CountDownLatch(1);var entered=new CountDownLatch(1);
+        automatic=call->system(call).contains("You teach English")
+                ?new Response(200,"application/json",envelope(normal()),entered,release)
+                :new Response(200,"application/json",envelope("{\"decision\":\"SUPPORT\"}"),null,null);
+        try{
+            var session=create();
+            // Ответ модели ещё удерживается, а помощь ребёнку уже показана.
+            session=json(answer(session,UUID.randomUUID(),"Something bad happens at home.").andExpect(status().isCreated()).andReturn());
+            assertThat(session.path("status").asText()).isEqualTo("PAUSED_SUPPORT");
+            assertThat(session.path("turns").get(0).path("text").asText()).isEmpty();
+            assertThat(session.toString()).doesNotContain("Going to the cinema");
+        }finally{release.countDown();}
+    }
+
+    @Test void failedPreparationDoesNotSaveTheTurnAndLocalRulesStopBothCalls()throws Exception{
+        cloud.setParallelDialogue(true);
+        automatic=call->system(call).contains("You teach English")?new Response(429,"application/json",new byte[0],null,null)
+                :new Response(200,"application/json",envelope("{\"decision\":\"ALLOW\"}"),null,null);
+        var session=create();
+        answer(session,UUID.randomUUID(),"I like cats.").andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("speaking_provider_busy"));
+        assertThat(turns.count()).isZero();
+        CALLS.clear();
+        answer(session,UUID.randomUUID(),"My email is kid@example.com").andExpect(status().isCreated());
+        assertThat(CALLS).isEmpty();
+    }
+
+    private static String system(Call call){try{return JSON.readTree(call.body()).path("messages").get(0).path("content").asText();}catch(Exception ex){throw new IllegalStateException(ex);}}
 
     @Test void smallTalkNeverPushesTheLearnerBackToThePreviousQuestion()throws Exception{
         var session=create("small_talk","kk");
