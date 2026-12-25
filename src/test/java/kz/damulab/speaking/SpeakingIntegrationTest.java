@@ -74,7 +74,7 @@ class SpeakingIntegrationTest {
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store")).andReturn());
         assertThat(reloaded.path("firstQuestion")).isEqualTo(session.path("firstQuestion"));
         mvc.perform(get("/student/speaking").with(user(STUDENT).roles("STUDENT")))
-                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("/js/speaking.js")));
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.stringContainsInOrder("/js/speaking-character.js","/js/speaking.js")));
     }
 
     @Test
