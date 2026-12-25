@@ -9,11 +9,15 @@ import org.springframework.stereotype.Component;
 public class SpeakingCloudProperties {
     private boolean enabled;
     private boolean speechEnabled;
+    private boolean parallelDialogue=true;
     private String speechModel="aura-2-cordelia-en";
     private String deepgramKey="";
     private String deepgramUrl="https://api.deepgram.com";
     public boolean isEnabled(){return enabled;}
     public void setEnabled(boolean value){enabled=value;}
+    /** Ответ готовится одновременно с проверкой реплики. false возвращает строгую очередь: медленнее, но без лишних вызовов. */
+    public boolean isParallelDialogue(){return parallelDialogue;}
+    public void setParallelDialogue(boolean value){parallelDialogue=value;}
     public boolean isSpeechEnabled(){return speechEnabled;}
     public void setSpeechEnabled(boolean value){speechEnabled=value;}
     /** Озвучка идёт через Deepgram. Чужое имя модели (например, старое OpenAI из .env) просто выключает звук. */

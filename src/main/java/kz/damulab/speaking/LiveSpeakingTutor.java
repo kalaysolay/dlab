@@ -3,7 +3,9 @@ package kz.damulab.speaking;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.*;
 import kz.damulab.ai.AiRuntimeSelection;
+import org.springframework.security.concurrent.DelegatingSecurityContextCallable;
 import org.springframework.stereotype.Component;
 
 /** Версионированная политика → входной guard → tutor → выходной guard. Ни один ответ модели не выводится напрямую. */
@@ -12,9 +14,11 @@ class LiveSpeakingTutor {
     static final String REVISION="tutor-v4",SMALL_TALK_REVISION="small-talk-v1";
     private final SpeakingLlmClient client;
     private final SpeakingSafety safety;
+    private final SpeakingCloudProperties cloud;
+    private final ExecutorService early=Executors.newVirtualThreadPerTaskExecutor();
     private final String lessonPolicy,smallTalkPolicy;
-    LiveSpeakingTutor(SpeakingLlmClient client,SpeakingSafety safety){
-        this.client=client;this.safety=safety;
+    LiveSpeakingTutor(SpeakingLlmClient client,SpeakingSafety safety,SpeakingCloudProperties cloud){
+        this.client=client;this.safety=safety;this.cloud=cloud;
         // Правила безопасности общие; отличается только абзац о том, насколько свободна тема.
         String policy=resource("safety-v1.txt");
         if(!policy.contains("{{SCOPE}}"))throw new IllegalStateException("Speaking policy scope missing");
@@ -36,9 +40,13 @@ class LiveSpeakingTutor {
         var local=safety.local(context.text());
         if(local!=SpeakingSafety.Decision.ALLOW)return safety.fallback(local,context.question(),context.language(),smallTalk);
         var input=context(context);
+        Callable<JsonNode> preparation=()->client.json(route,policy+"\n"+(smallTalk?SMALL_TALK_TUTOR:TUTOR),input,SpeakingMetrics.Stage.TUTOR);
+        // Ребёнок ждёт только более долгий из двух вызовов. Если реплика не прошла проверку, готовый ответ
+        // отбрасывается непрочитанным. Поток не прерываем: внутри него идёт запись денежного резерва.
+        var draft=cloud.isParallelDialogue()?early.submit(new DelegatingSecurityContextCallable<>(preparation)):null;
         var decision=guard(route,policy+"\n"+(smallTalk?SMALL_TALK_INPUT_GUARD:INPUT_GUARD),input,SpeakingMetrics.Stage.INPUT_GUARD);
         if(decision!=SpeakingSafety.Decision.ALLOW)return safety.fallback(decision,context.question(),context.language(),smallTalk);
-        var generated=client.json(route,policy+"\n"+(smallTalk?SMALL_TALK_TUTOR:TUTOR),input,SpeakingMetrics.Stage.TUTOR);
+        var generated=generated(draft,preparation);
         var reply=validate(generated,context);
         var review=new LinkedHashMap<String,Object>(input);
         // Проверяем именно выдаваемый ответ: замечания не о текущей реплике уже удалены и не возвращаются в guard.
@@ -53,6 +61,14 @@ class LiveSpeakingTutor {
             throw SpeakingLlmClient.unavailable();
         return reply;
     }
+    private static JsonNode generated(Future<JsonNode> draft,Callable<JsonNode> preparation){
+        try{return draft==null?preparation.call():draft.get();}
+        catch(ExecutionException ex){if(ex.getCause() instanceof RuntimeException cause)throw cause;throw SpeakingLlmClient.unavailable();}
+        catch(InterruptedException ex){Thread.currentThread().interrupt();throw SpeakingLlmClient.unavailable();}
+        catch(RuntimeException ex){throw ex;}
+        catch(Exception ex){throw SpeakingLlmClient.unavailable();}
+    }
+    @jakarta.annotation.PreDestroy void stop(){early.shutdownNow();}
     private Map<String,Object> context(Context c){
         if(c.scenario().smallTalk())
             // Списка вопросов нет намеренно: модель идёт за учеником. Последний ход нужен для тёплого прощания.

@@ -28,6 +28,7 @@
 | [OPERATIONS_IMPLEMENTATION.md](OPERATIONS_IMPLEMENTATION.md) | Этап 6: денежные резервы, пределы ресурсов, метрики, версия проверки и восстановление клиента |
 | [SMALL_TALK_IMPLEMENTATION.md](SMALL_TALK_IMPLEMENTATION.md) | Режим «Просто поболтать»: поведение, правила безопасности, пределы и проверка |
 | [CHARACTER_IMPLEMENTATION.md](CHARACTER_IMPLEMENTATION.md) | Барс-собеседник: позы, движение рта, размещение на телефоне |
+| [SPEED_IMPLEMENTATION.md](SPEED_IMPLEMENTATION.md) | Одновременная проверка и подготовка ответа, отправка голоса без подтверждения |
 | [RELEASE_PREPARATION.md](RELEASE_PREPARATION.md) | Локальная проверка контейнера/БД, репетиция восстановления и порядок отложенной выкладки |
 | [MOBILE_LAYOUT_UPDATE.md](MOBILE_LAYOUT_UPDATE.md) | Панель ответа внизу мобильного экрана и оформленное восстановление PWA |
 
