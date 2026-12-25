@@ -19,7 +19,7 @@ class SpeakingBudgetService {
         this.accounts=accounts;this.prices=prices;this.access=access;this.clock=clock;
     }
     boolean priced(SpeakingMetrics.Stage stage,String model){
-        return switch(stage){case STT->model.equals("DEEPGRAM:nova-3");case TTS->model.equals("OPENAI:gpt-4o-mini-tts");
+        return switch(stage){case STT->model.equals("DEEPGRAM:nova-3");case TTS->model.startsWith("DEEPGRAM:aura-2-");
             default->prices.getApprovedLlmModels().contains(model);};
     }
     /** REQUIRES_NEW сохраняет расход даже если позднее откатится публикация хода. Никаких текстов здесь нет. */

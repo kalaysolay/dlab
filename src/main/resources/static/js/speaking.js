@@ -50,6 +50,7 @@
         stubMode:['Тестовый собеседник по сценарию. Проверяется только подготовленный пример; это не оценка уровня.','Сценарий бойынша сынақ көмекшісі. Тек дайын мысал тексеріледі; бұл тіл деңгейінің бағасы емес.'],
         liveInfo:['Исправления предлагает ИИ. Если замечание неверное, нажми «Не согласен с исправлением».','Түзетулерді ЖИ ұсынады. Ескерту қате болса, «Түзетумен келіспеймін» түймесін бас.'],
         listen:['Послушать','Тыңдау'],slow:['Помедленнее','Баяуырақ'],speechVoice:['Голос создан ИИ','Дауыс ЖИ арқылы жасалған'],
+        voicing:['Загружаем озвучку. Можно уже отвечать.','Дыбыстау жүктелуде. Жауап бере беруге болады.'],
         thinking:['Собеседник готовит ответ и проверяет его…','Көмекші жауапты дайындап, тексеруде…'],
         notStored:['Сообщение не сохранено. Продолжим безопасную практику.','Хабарлама сақталмады. Қауіпсіз жаттығуды жалғастырайық.'],
         support:['Сделаем паузу','Үзіліс жасайық'],supportNote:['Сейчас важнее получить помощь взрослого. Исправления английского здесь отключены.','Қазір ересек адамның көмегі маңыздырақ. Ағылшын тілін түзету бұл жерде тоқтатылды.'],
@@ -87,7 +88,7 @@
     const api = '/api/student/speaking';
     let scenarios = [], current = null, busy = false, draft = '', pending = null, observer;
     let voice=null, recording=null, voiceEpoch=0, typing=false;
-    let operation=null,operationEpoch=0,speechEpoch=0,playing=null;
+    let operation=null,operationEpoch=0,speechEpoch=0,playing=null,speechRequest=null;
     let needsSync=false;
     let automaticSpeech=true,queuedSpeech=null;
     const spokenReplies=new Set();
@@ -214,7 +215,12 @@
         screen.querySelectorAll('audio').forEach(audio=>{audio.pause();audio.removeAttribute('src');audio.load();});
         screen.replaceChildren();
     }
-    function stopSpeech(){if(playing){playing.pause();playing.removeAttribute('src');playing.load();playing=null;}}
+    function stopSpeech(){
+        // Незавершённая загрузка тоже отменяется: старая реплика не должна зазвучать поверх записи или нового ответа.
+        speechEpoch++;speechRequest?.abort();speechRequest=null;
+        if(status.textContent===t('voicing'))status.textContent='';
+        if(playing){playing.pause();playing.removeAttribute('src');playing.load();playing=null;}
+    }
     function clearSpeech(){speechEpoch++;stopSpeech();for(const url of speechCache.values())URL.revokeObjectURL(url);speechCache.clear();}
     function queueReplySpeech(session,turnId=null){
         if(automaticSpeech&&session.speechAvailable&&session.status!=='PAUSED_SUPPORT')queuedSpeech={session,turnId};
@@ -229,22 +235,31 @@
         // Если браузер запрещает autoplay после сетевого ожидания, остаётся явная кнопка «Послушать».
         spokenReplies.add(key);playQuestion(next.session,next.turnId,false);
     }
-    function playQuestion(session,turnId,slow){
+    // Озвучка не идёт через run(): пока звук загружается, ребёнок уже может записывать или печатать ответ.
+    async function playQuestion(session,turnId,slow){
         if(recording)return;
-        run(async()=>{
-            const epoch=speechEpoch,key=session.id+'/'+(turnId||'first');
+        stopSpeech();error.hidden=true;
+        const epoch=speechEpoch,key=session.id+'/'+(turnId||'first');
+        const controller=new AbortController();speechRequest=controller;
+        try{
             let url=speechCache.get(key);
             if(!url){
-                const response=await fetch(`${api}/sessions/${session.id}/speech`,{method:'POST',credentials:'same-origin',cache:'no-store',signal:operation?.signal,
+                if(!busy)status.textContent=t('voicing');
+                const response=await fetch(`${api}/sessions/${session.id}/speech`,{method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,
                     headers:{'Content-Type':'application/json',...(csrf?{[csrfHeader]:csrf}:{})},body:JSON.stringify({turnId})});
                 if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.code||'speaking_speech_unavailable');}
                 const blob=await response.blob();if(epoch!==speechEpoch)return;
                 url=URL.createObjectURL(blob);speechCache.set(key,url);
             }
             if(epoch!==speechEpoch)return;
-            screen.querySelectorAll('audio').forEach(audio=>audio.pause());stopSpeech();playing=speaker;playing.src=url;playing.playbackRate=slow?0.75:1;
+            screen.querySelectorAll('audio').forEach(audio=>audio.pause());playing=speaker;playing.src=url;playing.playbackRate=slow?0.75:1;
             try{await playing.play();}catch(failure){throw new Error('speech_play');}
-        });
+        }catch(failure){
+            // Отменённая или вытесненная озвучка не ошибка: ребёнок уже перешёл к следующему действию.
+            if(epoch===speechEpoch)showError(failure.message);
+        }finally{
+            if(epoch===speechEpoch){speechRequest=null;if(status.textContent===t('voicing'))status.textContent='';}
+        }
     }
 
     // При уходе со страницы/в фон останавливаем микрофон, но не запускаем распознавание.
@@ -402,13 +417,13 @@
         }),true)); screen.append(card);
     }
 
-    function addAgent(chat, reaction, question,session,turnId=null) {
+    function addAgent(chat, reaction, question,session,turnId=null,speakable=!!question) {
         if (!reaction && !question) return;
         const node=el('article','sp-message'); node.dataset.speaker='assistant';
         node.append(el('div','sp-message-label',t(session.providerMode==='LIVE'?'liveAgent':'agent')));
         if (reaction) node.append(el('p','',reaction));
         if (question) node.append(el('p','sp-question',question));
-        if(question&&session.speechAvailable&&session.status!=='PAUSED_SUPPORT'){
+        if(speakable&&session.speechAvailable&&session.status!=='PAUSED_SUPPORT'){
             const controls=el('div','sp-actions sp-speech');controls.append(button('🔊 '+t('listen'),()=>playQuestion(session,turnId,false)),
                 button('◷ '+t('slow'),()=>playQuestion(session,turnId,true)),el('small','sp-voice-info',t('speechVoice')));node.append(controls);
         }
@@ -473,7 +488,8 @@
                 })));
                 node.append(details);
             }
-            chat.append(node);addAgent(chat,turn.reactionText,turn.questionText,session,turn.id);
+            chat.append(node);addAgent(chat,turn.reactionText,turn.questionText,session,turn.id,
+                !!turn.questionText||!!turn.reactionText&&turn.disposition==='NORMAL');
         }
         const jump=button(t('fresh'),()=>chat.scrollTo({top:chat.scrollHeight,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));
         jump.className='sp-jump';jump.setAttribute('aria-label',t('fresh'));
@@ -490,6 +506,7 @@
             label.hidden=!showText;
             const send=button(t(voice?.transcript?'confirmVoice':'send'),()=>run(async()=>{
                 const text=input.value.trim();if(!text)return;
+                stopSpeech();
                 if(session.providerMode==='LIVE')status.textContent=t('thinking');
                 const path=`/sessions/${session.id}/turns`;
                 const voiceAttemptId=voice?.transcript?.id||null;

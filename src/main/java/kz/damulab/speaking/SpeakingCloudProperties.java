@@ -9,13 +9,16 @@ import org.springframework.stereotype.Component;
 public class SpeakingCloudProperties {
     private boolean enabled;
     private boolean speechEnabled;
-    private String speechModel="gpt-4o-mini-tts";
+    private String speechModel="aura-2-cordelia-en";
     private String deepgramKey="";
     private String deepgramUrl="https://api.deepgram.com";
     public boolean isEnabled(){return enabled;}
     public void setEnabled(boolean value){enabled=value;}
     public boolean isSpeechEnabled(){return speechEnabled;}
     public void setSpeechEnabled(boolean value){speechEnabled=value;}
+    /** Озвучка идёт через Deepgram. Чужое имя модели (например, старое OpenAI из .env) просто выключает звук. */
+    public boolean isSpeechConfigured(){return speechEnabled&&deepgramKey!=null&&!deepgramKey.isBlank()
+            &&speechModel!=null&&speechModel.matches("aura-2-[a-z]+-en");}
     public String getSpeechModel(){return speechModel;}
     public void setSpeechModel(String value){speechModel=value;}
     public String getDeepgramKey(){return deepgramKey;}

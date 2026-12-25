@@ -90,8 +90,10 @@ class SpeakingLiveIntegrationTest {
         jdbc.update("delete from speaking_budget_accounts where scope_key<>'module'");
         jdbc.update("update speaking_budget_accounts set reserved_micros=0,llm_calls=0,stt_calls=0,speech_calls=0");
         budgetProperties.setStudentDailyUsd(new java.math.BigDecimal("3.00"));budgetProperties.setModuleDailyUsd(new java.math.BigDecimal("20.00"));
+        // Арифметика лимитов проверяется на круглой цене вызова и не зависит от рабочих тарифов.
+        budgetProperties.setLlmReserveUsd(new java.math.BigDecimal("0.05"));
         budgetProperties.setApprovedLlmModels(Set.of("OPENAI:selected-test-model","DEEPSEEK:selected-test-model"));
-        cloud.setEnabled(true);cloud.setSpeechEnabled(true);providers.setRealProvidersEnabled(true);
+        cloud.setEnabled(true);cloud.setSpeechEnabled(true);cloud.setSpeechModel("aura-2-cordelia-en");providers.setRealProvidersEnabled(true);
         route(AiProviderCode.OPENAI);
         // Декодер отдельно проверяется настоящими WebM/M4A в локальной приёмке; здесь проверяется облачный протокол.
         Mockito.doReturn(true).when(audio).available();
@@ -476,7 +478,9 @@ class SpeakingLiveIntegrationTest {
                 .andExpect(status().isOk()).andExpect(content().contentTypeCompatibleWith("audio/mpeg"))
                 .andExpect(content().bytes(mp3)).andExpect(header().string("Cache-Control","no-store"));
         assertThat(CALLS).hasSize(1);var body=JSON.readTree(CALLS.get(0).body());
-        assertThat(body.path("input").asText()).isEqualTo(session.path("openingText").asText()+"\n\n"+session.path("firstQuestion").asText());
+        assertThat(CALLS.get(0).path()).isEqualTo("/v1/speak?model=aura-2-cordelia-en&encoding=mp3&mip_opt_out=true");
+        assertThat(CALLS.get(0).auth()).isEqualTo("Token test-deepgram");
+        assertThat(body.path("text").asText()).isEqualTo(session.path("openingText").asText()+"\n\n"+session.path("firstQuestion").asText());
         assertThat(body.toString()).doesNotContain("arbitrary text");
     }
 
@@ -487,9 +491,43 @@ class SpeakingLiveIntegrationTest {
         mvc.perform(post(BASE+"/sessions/"+session.path("id").asText()+"/speech").with(user(STUDENT).roles("STUDENT")).with(csrf())
                 .contentType("application/json").content("{\"turnId\":\""+turn.path("id").asText()+"\"}"))
                 .andExpect(status().isOk());
-        String spoken=JSON.readTree(CALLS.get(3).body()).path("input").asText();
+        String spoken=JSON.readTree(CALLS.get(3).body()).path("text").asText();
         assertThat(spoken).isEqualTo(turn.path("reactionText").asText()+"\n\n"+turn.path("questionText").asText())
                 .doesNotContain("Yesterday I go","Для прошлого");
+    }
+
+    @Test void finalReplyWithoutQuestionIsSpokenInsteadOfReturningNotFound()throws Exception{
+        var session=create();jdbc.update("update speaking_sessions set accepted_turns=7");chain(normal());
+        var finished=json(answer(session,UUID.randomUUID(),"Yesterday I go to the cinema.").andExpect(status().isCreated()).andReturn());
+        assertThat(finished.path("status").asText()).isEqualTo("COMPLETED");
+        var turn=finished.path("turns").get(0);assertThat(turn.path("questionText").asText()).isEmpty();
+        RESPONSES.add(new Response(200,"audio/mpeg",mp3(),null,null));
+        speech(session,turn).andExpect(status().isOk());
+        assertThat(JSON.readTree(CALLS.get(3).body()).path("text").asText()).isEqualTo(turn.path("reactionText").asText());
+    }
+
+    @Test void englishVoiceSkipsRussianPrivacyNoticeAndSupportMessage()throws Exception{
+        var session=create();
+        var updated=json(answer(session,UUID.randomUUID(),"My phone is +7 700 000 00 00").andExpect(status().isCreated()).andReturn());
+        var turn=updated.path("turns").get(0);assertThat(turn.path("disposition").asText()).isEqualTo("PRIVATE");
+        RESPONSES.add(new Response(200,"audio/mpeg",mp3(),null,null));speech(session,turn).andExpect(status().isOk());
+        assertThat(JSON.readTree(CALLS.get(0).body()).path("text").asText()).isEqualTo(turn.path("questionText").asText());
+        var paused=json(answer(updated,UUID.randomUUID(),"I want to die").andExpect(status().isCreated()).andReturn());
+        speech(session,paused.path("turns").get(1)).andExpect(status().isNotFound());assertThat(CALLS).hasSize(1);
+    }
+
+    @Test void retiredOpenAiSpeechModelTurnsVoiceOffWithoutBreakingConversation()throws Exception{
+        cloud.setSpeechModel("gpt-4o-mini-tts");var session=create();
+        assertThat(session.path("speechAvailable").asBoolean()).isFalse();
+        speech(session).andExpect(status().isServiceUnavailable());assertThat(CALLS).isEmpty();
+    }
+
+    @Test void defaultReservesLeaveRoomForSeveralFullVoiceConversations(){
+        var prices=new SpeakingBudgetProperties();
+        // Восемь ответов: распознавание, три вызова модели и озвучка, плюс озвученное вступление.
+        var answer=prices.getSttReserveUsd().add(prices.getLlmReserveUsd().multiply(java.math.BigDecimal.valueOf(3))).add(prices.getSpeechReserveUsd());
+        var conversation=answer.multiply(java.math.BigDecimal.valueOf(8)).add(prices.getSpeechReserveUsd());
+        assertThat(prices.getStudentDailyUsd().divideToIntegralValue(conversation).intValue()).isGreaterThanOrEqualTo(5);
     }
 
     @Test void deepgramOptOutSendsOnlyValidatedAudioAndReturnsUnacceptedDraft()throws Exception{
@@ -537,6 +575,8 @@ class SpeakingLiveIntegrationTest {
 
     private ResultActions speech(JsonNode session)throws Exception{return mvc.perform(post(BASE+"/sessions/"+session.path("id").asText()+"/speech")
             .with(user(STUDENT).roles("STUDENT")).with(csrf()).contentType("application/json").content("{\"turnId\":null}"));}
+    private ResultActions speech(JsonNode session,JsonNode turn)throws Exception{return mvc.perform(post(BASE+"/sessions/"+session.path("id").asText()+"/speech")
+            .with(user(STUDENT).roles("STUDENT")).with(csrf()).contentType("application/json").content("{\"turnId\":\""+turn.path("id").asText()+"\"}"));}
     private static byte[] mp3(){byte[] bytes=new byte[200];Arrays.fill(bytes,(byte)'a');bytes[0]='I';bytes[1]='D';bytes[2]='3';return bytes;}
 
     private void route(AiProviderCode provider){var route=routes.findById(AiUsageType.SPEAKING).orElseThrow();route.update(provider,"selected-test-model","test");routes.save(route);}
