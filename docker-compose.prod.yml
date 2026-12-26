@@ -89,6 +89,7 @@ services:
       DAMULAB_LECTURES_ATTACHMENTS_STORAGE_DIR: /data/lecture-attachments
       DAMULAB_LECTURES_IMAGES_STORAGE_DIR: /data/lecture-images
       QUESTION_IMAGES_STORAGE_DIR: /data/question-images
+      DAMULAB_SUBJECTS_ICONS_STORAGE_DIR: /data/subject-icons
       SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: 25MB
       SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 30MB
     ports:
@@ -97,6 +98,7 @@ services:
       - lecture-attachments:/data/lecture-attachments
       - lecture-images:/data/lecture-images
       - question-images:/data/question-images
+      - subject-icons:/data/subject-icons
     networks:
       - backend
 
@@ -105,6 +107,7 @@ volumes:
   lecture-attachments:
   lecture-images:
   question-images:
+  subject-icons:
 
 networks:
   backend:
