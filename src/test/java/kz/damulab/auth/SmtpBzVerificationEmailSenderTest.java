@@ -54,7 +54,7 @@ class SmtpBzVerificationEmailSenderTest {
                         MediaType.APPLICATION_JSON
                 ));
 
-        SmtpBzVerificationEmailSender sender = new SmtpBzVerificationEmailSender(properties, builder);
+        SmtpBzVerificationEmailSender sender = new SmtpBzVerificationEmailSender(properties, builder, new SmtpMailTransport(properties));
         EmailSendResult result = sender.sendVerificationEmail(
                 new AppUser("student@example.com", "hash", "Student <One>", null),
                 "test_token-123"

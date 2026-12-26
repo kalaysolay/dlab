@@ -179,6 +179,23 @@ WEBAUTHN_RP_ID=damulab.kz
 WEBAUTHN_ALLOWED_ORIGINS=https://damulab.kz
 ```
 
+Для писем нужен `EMAIL_FROM` на домене, подтверждённом в SMTP.BZ, и один из двух способов отправки:
+
+```dotenv
+# HTTP API
+EMAIL_TRANSPORT=API
+EMAIL_API_KEY=<ключ API>
+```
+
+```dotenv
+# Обычный SMTP: если `api.smtp.bz` не отвечает с сервера
+EMAIL_TRANSPORT=SMTP
+EMAIL_SMTP_USERNAME=<логин SMTP>
+EMAIL_SMTP_PASSWORD=<пароль SMTP>
+```
+
+Пароль с символами `$`, `#` или пробелами заключите в одинарные кавычки.
+
 Для входа через Google создайте в Google Cloud Console OAuth client типа
 **Web application**. В `Authorized redirect URIs` добавьте точное значение:
 

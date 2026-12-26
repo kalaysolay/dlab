@@ -107,7 +107,7 @@ damulab:
       # Иллюстрации внутри HTML вопроса не смешиваются с файлами лекций.
       storage-dir: ${QUESTION_IMAGES_STORAGE_DIR:uploads/question-images}
   # Подтверждение аккаунта через HTTP API SMTP.BZ. При enabled=false новые аккаунты
-  # активируются сразу; при true обязательны API-ключ, подтверждённый адрес отправителя
+  # активируются сразу; при true обязательны доступ к почте, подтверждённый адрес отправителя
   # и публичный HTTPS-адрес приложения.
   email-verification:
     enabled: ${EMAIL_VERIFICATION_ENABLED:false}
@@ -118,6 +118,13 @@ damulab:
     api-key: ${EMAIL_API_KEY:}
     from: ${EMAIL_FROM:}
     sender-name: ${EMAIL_SENDER_NAME:Damulab}
+    # API — HTTP API SMTP.BZ, SMTP — обычная отправка со STARTTLS (если API недоступен с сервера).
+    transport: ${EMAIL_TRANSPORT:API}
+    smtp:
+      host: ${EMAIL_SMTP_HOST:connect.smtp.bz}
+      port: ${EMAIL_SMTP_PORT:587}
+      username: ${EMAIL_SMTP_USERNAME:}
+      password: ${EMAIL_SMTP_PASSWORD:}
   # Email-приглашение не раскрывает родителю наличие аккаунта ребёнка. Токен одноразовый,
   # хранится в БД только как SHA-256 и после открытия переносится из URL в серверную сессию.
   parent-link-invitations:

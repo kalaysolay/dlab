@@ -19,6 +19,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import kz.damulab.auth.EmailSendResult;
 import kz.damulab.auth.EmailVerificationProperties;
+import kz.damulab.auth.SmtpMailTransport;
 
 /** Фиксирует минимальный набор персональных данных в SMTP-запросе приглашения. */
 class SmtpBzParentLinkInvitationEmailSenderTest {
@@ -47,7 +48,7 @@ class SmtpBzParentLinkInvitationEmailSenderTest {
                         MediaType.APPLICATION_JSON
                 ));
 
-        EmailSendResult result = new SmtpBzParentLinkInvitationEmailSender(properties, builder)
+        EmailSendResult result = new SmtpBzParentLinkInvitationEmailSender(properties, builder, new SmtpMailTransport(properties))
                 .sendInvitation("student@example.com", "secret_token");
 
         assertThat(result.result()).isTrue();

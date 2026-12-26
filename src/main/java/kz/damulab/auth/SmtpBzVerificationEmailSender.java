@@ -32,20 +32,20 @@ public class SmtpBzVerificationEmailSender implements VerificationEmailSender {
 
     private final EmailVerificationProperties properties;
     private final RestClient.Builder restClientBuilder;
+    private final SmtpMailTransport smtpTransport;
 
     public SmtpBzVerificationEmailSender(
             EmailVerificationProperties properties,
-            RestClient.Builder restClientBuilder
+            RestClient.Builder restClientBuilder,
+            SmtpMailTransport smtpTransport
     ) {
         this.properties = properties;
         this.restClientBuilder = restClientBuilder;
+        this.smtpTransport = smtpTransport;
     }
 
     @Override
     public EmailSendResult sendVerificationEmail(AppUser user, String rawToken) {
-        requireConfigured(properties.getApiBaseUrl(), "EMAIL_API_BASE_URL");
-        requireConfigured(properties.getApiKey(), "EMAIL_API_KEY");
-        requireConfigured(properties.getFrom(), "EMAIL_FROM");
         requireConfigured(properties.getPublicBaseUrl(), "APP_PUBLIC_BASE_URL");
 
         String verificationUrl = UriComponentsBuilder
@@ -56,12 +56,21 @@ public class SmtpBzVerificationEmailSender implements VerificationEmailSender {
                 .encode()
                 .toUriString();
 
+        String subject = "Damulab аккаунтын белсендіру / Активация аккаунта Damulab";
+        String html = html(user.getFullName(), verificationUrl);
+        if (properties.getTransport() == EmailVerificationProperties.Transport.SMTP) {
+            return smtpTransport.send(user.getEmail(), subject, html);
+        }
+
+        requireConfigured(properties.getApiBaseUrl(), "EMAIL_API_BASE_URL");
+        requireConfigured(properties.getApiKey(), "EMAIL_API_KEY");
+        requireConfigured(properties.getFrom(), "EMAIL_FROM");
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", properties.getSenderName());
         body.put("from", properties.getFrom());
         body.put("to", user.getEmail());
-        body.put("subject", "Damulab аккаунтын белсендіру / Активация аккаунта Damulab");
-        body.put("html", html(user.getFullName(), verificationUrl));
+        body.put("subject", subject);
+        body.put("html", html);
 
         try {
             ResponseEntity<SmtpBzSendResponse> response = restClientBuilder

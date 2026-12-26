@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * Настройки подтверждения email и HTTP API SMTP.BZ.
+ * Настройки подтверждения email и отправки писем через SMTP.BZ (HTTP API или SMTP).
  *
  * <p>Поведение управляется ключами {@code damulab.email-verification.*}. При выключенном
  * {@code enabled} регистрация остаётся синхронной и сразу активирует пользователя — это удобно
@@ -24,6 +24,8 @@ public class EmailVerificationProperties {
     private String apiKey;
     private String from;
     private String senderName = "Damulab";
+    private Transport transport = Transport.API;
+    private final Smtp smtp = new Smtp();
 
     public boolean isEnabled() {
         return enabled;
@@ -87,5 +89,74 @@ public class EmailVerificationProperties {
 
     public void setSenderName(String senderName) {
         this.senderName = senderName;
+    }
+
+    public Transport getTransport() {
+        return transport;
+    }
+
+    public void setTransport(Transport transport) {
+        this.transport = transport;
+    }
+
+    public Smtp getSmtp() {
+        return smtp;
+    }
+
+    /** Способ отправки: HTTP API SMTP.BZ или обычный SMTP. */
+    public enum Transport {
+        API,
+        SMTP
+    }
+
+    /** Доступ к SMTP-серверу; используется только при {@code transport=SMTP}. */
+    public static class Smtp {
+
+        private String host = "connect.smtp.bz";
+        private int port = 587;
+        private String username;
+        private String password;
+        /** Отключается только в тестах с локальным сервером без TLS. */
+        private boolean starttlsRequired = true;
+
+        public String getHost() {
+            return host;
+        }
+
+        public void setHost(String host) {
+            this.host = host;
+        }
+
+        public int getPort() {
+            return port;
+        }
+
+        public void setPort(int port) {
+            this.port = port;
+        }
+
+        public String getUsername() {
+            return username;
+        }
+
+        public void setUsername(String username) {
+            this.username = username;
+        }
+
+        public String getPassword() {
+            return password;
+        }
+
+        public void setPassword(String password) {
+            this.password = password;
+        }
+
+        public boolean isStarttlsRequired() {
+            return starttlsRequired;
+        }
+
+        public void setStarttlsRequired(boolean starttlsRequired) {
+            this.starttlsRequired = starttlsRequired;
+        }
     }
 }

@@ -18,6 +18,7 @@ import kz.damulab.auth.EmailDeliveryException;
 import kz.damulab.auth.EmailSendResult;
 import kz.damulab.auth.EmailVerificationProperties;
 import kz.damulab.auth.SmtpBzSendResponse;
+import kz.damulab.auth.SmtpMailTransport;
 
 /**
  * SMTP.BZ-адаптер приглашений. В отличие от профиля, письмо намеренно не содержит имён
@@ -28,20 +29,20 @@ public class SmtpBzParentLinkInvitationEmailSender implements ParentLinkInvitati
 
     private final EmailVerificationProperties mailProperties;
     private final RestClient.Builder restClientBuilder;
+    private final SmtpMailTransport smtpTransport;
 
     public SmtpBzParentLinkInvitationEmailSender(
             EmailVerificationProperties mailProperties,
-            RestClient.Builder restClientBuilder
+            RestClient.Builder restClientBuilder,
+            SmtpMailTransport smtpTransport
     ) {
         this.mailProperties = mailProperties;
         this.restClientBuilder = restClientBuilder;
+        this.smtpTransport = smtpTransport;
     }
 
     @Override
     public EmailSendResult sendInvitation(String studentEmail, String rawToken) {
-        requireConfigured(mailProperties.getApiBaseUrl(), "EMAIL_API_BASE_URL");
-        requireConfigured(mailProperties.getApiKey(), "EMAIL_API_KEY");
-        requireConfigured(mailProperties.getFrom(), "EMAIL_FROM");
         requireConfigured(mailProperties.getPublicBaseUrl(), "APP_PUBLIC_BASE_URL");
         String url = UriComponentsBuilder
                 .fromUriString(stripTrailingSlash(mailProperties.getPublicBaseUrl()))
@@ -49,11 +50,19 @@ public class SmtpBzParentLinkInvitationEmailSender implements ParentLinkInvitati
                 .queryParam("token", rawToken)
                 .build().encode().toUriString();
 
+        String subject = "Damulab: ата-анамен байланысты растау / Подтверждение связи с родителем";
+        if (mailProperties.getTransport() == EmailVerificationProperties.Transport.SMTP) {
+            return smtpTransport.send(studentEmail, subject, html(url));
+        }
+
+        requireConfigured(mailProperties.getApiBaseUrl(), "EMAIL_API_BASE_URL");
+        requireConfigured(mailProperties.getApiKey(), "EMAIL_API_KEY");
+        requireConfigured(mailProperties.getFrom(), "EMAIL_FROM");
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", mailProperties.getSenderName());
         body.put("from", mailProperties.getFrom());
         body.put("to", studentEmail);
-        body.put("subject", "Damulab: ата-анамен байланысты растау / Подтверждение связи с родителем");
+        body.put("subject", subject);
         body.put("html", html(url));
 
         try {
