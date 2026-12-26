@@ -173,6 +173,23 @@ class PasskeyFlowIntegrationTest {
                 .andExpect(status().isOk()).andExpect(content().string(containsString("Использовать сохранённый ключ")));
     }
 
+    @Test
+    void biometricSetupIsOfferedOnPhonesButSkippedOnDesktop() throws Exception {
+        String windowsChrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+        String androidChrome = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
+        String iphoneSafari = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+        String macSafari = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";
+        mvc.perform(get("/passkeys/setup").header("User-Agent", windowsChrome).with(user("student@damulab.kz").roles("STUDENT")))
+                .andExpect(redirectedUrl("/dashboard"));
+        for (String phone : new String[] {androidChrome, iphoneSafari}) {
+            mvc.perform(get("/passkeys/setup").header("User-Agent", phone).with(user("student@damulab.kz").roles("STUDENT")))
+                    .andExpect(status().isOk()).andExpect(content().string(containsString("passkey-register-button")));
+        }
+        // Mac и iPad не различить по User-Agent: страница сама проверяет сенсорный экран.
+        mvc.perform(get("/passkeys/setup").header("User-Agent", macSafari).with(user("student@damulab.kz").roles("STUDENT")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("pointer: fine")));
+    }
+
     private Device registerDevice() throws Exception {
         return registerDevice(0);
     }

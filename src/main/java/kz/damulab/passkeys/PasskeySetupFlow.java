@@ -1,6 +1,7 @@
 package kz.damulab.passkeys;
 
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -13,6 +14,10 @@ import org.springframework.security.core.Authentication;
 public final class PasskeySetupFlow {
 
     private static final String SESSION_ATTRIBUTE = PasskeySetupFlow.class.getName() + ".PENDING";
+    private static final Pattern MOBILE_USER_AGENT = Pattern.compile("Android|iPhone|iPad|iPod|Mobile", Pattern.CASE_INSENSITIVE);
+    // Только платформы, где точно нет телефона/планшета. Macintosh сюда не входит: iPadOS Safari
+    // представляется Mac, такой случай решает проверка касаний на самой странице настройки.
+    private static final Pattern DESKTOP_USER_AGENT = Pattern.compile("Windows NT|X11|CrOS|Linux x86_64");
 
     private PasskeySetupFlow() {
     }
@@ -33,6 +38,22 @@ public final class PasskeySetupFlow {
         }
         session.removeAttribute(SESSION_ATTRIBUTE);
         return Optional.of(profileSetupUrl(authentication));
+    }
+
+    /**
+     * Вход по отпечатку предлагаем только на телефонах и планшетах. На обычном компьютере
+     * (Windows, Linux, ChromeOS) страница настройки не показывается. Без User-Agent или для Mac
+     * решение остаётся за страницей, где видно, есть ли сенсорный экран.
+     */
+    public static boolean isDesktopBrowser(HttpServletRequest request) {
+        if ("?1".equals(request.getHeader("Sec-CH-UA-Mobile"))) {
+            return false;
+        }
+        String userAgent = request.getHeader("User-Agent");
+        if (userAgent == null || userAgent.isBlank() || MOBILE_USER_AGENT.matcher(userAgent).find()) {
+            return false;
+        }
+        return DESKTOP_USER_AGENT.matcher(userAgent).find();
     }
 
     /** Открывает предложение с явным согласием на создание ключа после регистрации. */

@@ -51,9 +51,15 @@ public class PageController {
         return "auth/app-entry";
     }
 
-    /** Ключ можно привязать только к текущему аутентифицированному аккаунту. */
+    /**
+     * Ключ можно привязать только к текущему аутентифицированному аккаунту.
+     * Предложение отпечатка — для телефона: с компьютера сразу открываем кабинет.
+     */
     @GetMapping("/passkeys/setup")
-    String passkeySetup(Authentication authentication, Model model) {
+    String passkeySetup(Authentication authentication, Model model, jakarta.servlet.http.HttpServletRequest request) {
+        if (kz.damulab.passkeys.PasskeySetupFlow.isDesktopBrowser(request)) {
+            return "redirect:/dashboard";
+        }
         model.addAttribute("passkeyUsername", authentication.getName());
         return "auth/passkey-setup";
     }
