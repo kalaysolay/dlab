@@ -74,4 +74,16 @@ class PageSecuritySmokeTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/access-denied"));
     }
+
+    // Ошибка внутри страницы показывает наш шаблон с выходом, а не Whitelabel.
+    @Test
+    void errorPageOffersFreshLogin() throws Exception {
+        mockMvc.perform(get("/error").accept("text/html")
+                        .requestAttr("jakarta.servlet.error.status_code", 403)
+                        .with(user("admin@damulab.kz").roles("ADMIN")))
+                .andExpect(status().isForbidden())
+                .andExpect(content().string(Matchers.containsString("Не удалось открыть страницу")))
+                .andExpect(content().string(Matchers.containsString("action=\"/logout\"")))
+                .andExpect(content().string(Matchers.containsString("name=\"_csrf\"")));
+    }
 }

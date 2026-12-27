@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{error.generic.title}">Ошибка</title>
+    <link rel="stylesheet" th:href="@{/css/fonts.css}">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<!-- Страница вместо Whitelabel. Общая шапка не подключена намеренно: ошибка в ней сломала бы и эту страницу. -->
+<div class="app-shell">
+    <main class="page auth-grid access-denied-page">
+        <section class="auth-copy">
+            <span class="badge warning" th:text="${status}">500</span>
+            <h1 class="page-title" th:text="#{error.generic.heading}">Не удалось открыть страницу</h1>
+            <p class="lede" th:text="#{error.generic.lede}">Попробуйте обновить её немного позже.</p>
+        </section>
+        <section class="panel auth-panel">
+            <h2 class="section-title" th:text="#{error.accessDenied.panelTitle}">Куда перейти</h2>
+            <div class="actions">
+                <a class="button primary" th:href="@{/}" th:text="#{error.accessDenied.toHome}">На главную</a>
+                <!-- Выход сбрасывает устаревшую сессию, например после смены роли аккаунта. -->
+                <form sec:authorize="isAuthenticated()" th:action="@{/logout}" method="post">
+                    <button class="button" type="submit" th:text="#{error.generic.relogin}">Войти заново</button>
+                </form>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>
