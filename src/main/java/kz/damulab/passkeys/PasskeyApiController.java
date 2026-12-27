@@ -3,7 +3,10 @@ package kz.damulab.passkeys;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -27,10 +30,33 @@ public class PasskeyApiController {
 
     private final PasskeyService passkeyService;
     private final UserDetailsService userDetailsService;
+    private final PasskeyProperties properties;
 
-    public PasskeyApiController(PasskeyService passkeyService, UserDetailsService userDetailsService) {
+    public PasskeyApiController(
+            PasskeyService passkeyService,
+            UserDetailsService userDetailsService,
+            PasskeyProperties properties
+    ) {
         this.passkeyService = passkeyService;
         this.userDetailsService = userDetailsService;
+        this.properties = properties;
+    }
+
+    /**
+     * Список актуальных ключей и имя вошедшего пользователя для Signal API браузера.
+     * Публичные данные: ID ключей и userHandle не дают войти без подписи устройства.
+     */
+    @GetMapping("/api/passkeys/signals")
+    ResponseEntity<PasskeySignalsResponse> signals(Authentication authentication) {
+        return passkeyService.signals(authentication.getName())
+                .map(signals -> ResponseEntity.ok(new PasskeySignalsResponse(
+                        properties.getRpId(),
+                        signals.userId(),
+                        signals.credentialIds(),
+                        signals.name(),
+                        signals.displayName()
+                )))
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @GetMapping("/api/passkeys/status")
@@ -127,6 +153,15 @@ public class PasskeyApiController {
     private boolean hasRole(Authentication authentication, String role) {
         return authentication.getAuthorities().stream()
                 .anyMatch(authority -> authority.getAuthority().equals(role));
+    }
+
+    record PasskeySignalsResponse(
+            String rpId,
+            String userId,
+            List<String> allAcceptedCredentialIds,
+            String name,
+            String displayName
+    ) {
     }
 
     record PasskeyStatusResponse(boolean registered) {

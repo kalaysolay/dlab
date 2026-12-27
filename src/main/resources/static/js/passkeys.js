@@ -34,6 +34,48 @@
         } catch (ignored) { /* private mode */ }
     }
 
+    // WebAuthn Signal API (Chrome 132+, в том числе Android с Google Менеджером паролей):
+    // менеджер паролей узнаёт, какие ключи сервер считает действующими. Без поддержки — тихо пропускаем.
+    function withTimeout(promise, ms) {
+        return Promise.race([promise, new Promise((resolve) => setTimeout(resolve, ms))]);
+    }
+
+    async function signalUnknownCredential(rpId, credentialId) {
+        if (!rpId || !credentialId || typeof PublicKeyCredential.signalUnknownCredential !== "function") return;
+        try {
+            // Ключ остался на телефоне, а в базе его нет (например, после переезда сервера):
+            // менеджер паролей удалит его и больше не будет предлагать.
+            await withTimeout(PublicKeyCredential.signalUnknownCredential({ rpId, credentialId }), 1500);
+        } catch (ignored) { /* сигнал — подсказка, а не часть входа */ }
+        try {
+            if (localStorage.getItem(credentialKey) === credentialId) localStorage.removeItem(credentialKey);
+        } catch (ignored) { /* private mode */ }
+    }
+
+    async function syncAcceptedCredentials() {
+        if (typeof PublicKeyCredential.signalAllAcceptedCredentials !== "function"
+                && typeof PublicKeyCredential.signalCurrentUserDetails !== "function") return;
+        try {
+            const response = await withTimeout(fetch("/api/passkeys/signals", { credentials: "same-origin" }), 1500);
+            if (!response || response.status !== 200) return;
+            const data = await response.json();
+            const signals = [];
+            if (typeof PublicKeyCredential.signalAllAcceptedCredentials === "function") {
+                // Убирает ключи этого аккаунта, удалённые на сервере (повторная настройка и т.п.).
+                signals.push(PublicKeyCredential.signalAllAcceptedCredentials({
+                    rpId: data.rpId, userId: data.userId, allAcceptedCredentialIds: data.allAcceptedCredentialIds
+                }));
+            }
+            if (typeof PublicKeyCredential.signalCurrentUserDetails === "function") {
+                // Обновляет подпись на карточке ключа, например старое имя «test» на текущее ФИО.
+                signals.push(PublicKeyCredential.signalCurrentUserDetails({
+                    rpId: data.rpId, userId: data.userId, name: data.name, displayName: data.displayName || data.name
+                }));
+            }
+            await withTimeout(Promise.allSettled(signals), 1500);
+        } catch (ignored) { /* сигнал — подсказка, а не часть входа */ }
+    }
+
     function errorMessage(error) {
         if (error.name === "NotAllowedError" || error.name === "AbortError") {
             return "Подтверждение отменено или время ожидания истекло. Повторите попытку либо войдите по паролю.";
@@ -182,6 +224,7 @@
             rememberEnabled();
             // Регистрация запрошена с authenticatorAttachment=platform, поэтому ключ встроенный.
             rememberCredential(credential, credential.authenticatorAttachment || "platform");
+            await syncAcceptedCredentials();
             button.textContent = "Биометрия включена";
             const continueLink = document.getElementById("passkey-setup-continue");
             if (continueLink) {
@@ -210,14 +253,16 @@
         const credentialId = !username && !skipDeviceCredential ? storedCredentialId() : null;
         setStatus(status, "Подтвердите отпечаток, распознавание лица или PIN устройства.", false);
         button.disabled = true;
+        let options = null;
+        let credential = null;
         try {
-            const options = await fetchJson("/api/passkeys/login/options", {
+            options = await fetchJson("/api/passkeys/login/options", {
                 method: "POST",
                 // Новый discoverable passkey сам сообщает аккаунт. Введённый email оставляем
                 // как fallback для ранее созданных недискаверируемых WebAuthn-ключей.
                 body: JSON.stringify({ username: username || null, credentialId: credentialId })
             });
-            const credential = await navigator.credentials.get(prepareGetOptions(options));
+            credential = await navigator.credentials.get(prepareGetOptions(options));
             if (!credential) {
                 throw new DOMException("Credential request returned no result", "NotAllowedError");
             }
@@ -227,10 +272,15 @@
             });
             rememberEnabled();
             rememberCredential(credential, credential.authenticatorAttachment);
+            await syncAcceptedCredentials();
             const home = result.redirectUrl || "/dashboard";
             window.location.replace(window.damulabPwaEntryTarget ? window.damulabPwaEntryTarget(home) : home);
         } catch (error) {
             console.error("Passkey login failed", error);
+            if (credential && error.message === "key_not_registered") {
+                const publicKey = options && (options.publicKey || options);
+                await signalUnknownCredential((publicKey && publicKey.rpId) || window.location.hostname, credential.id);
+            }
             if (credentialId) {
                 skipDeviceCredential = true;
             }

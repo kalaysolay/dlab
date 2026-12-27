@@ -112,6 +112,24 @@ class PasskeyFlowIntegrationTest {
     }
 
     @Test
+    void signalsListServerKeysForPasswordManagerCleanup() throws Exception {
+        Device device = registerDevice();
+        mvc.perform(get("/api/passkeys/signals").with(user(device.email()).roles("STUDENT")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rpId").value("localhost"))
+                .andExpect(jsonPath("$.userId").value(device.userHandle()))
+                .andExpect(jsonPath("$.allAcceptedCredentialIds[0]").value(encode(device.id())))
+                .andExpect(jsonPath("$.name").value(device.email()))
+                .andExpect(jsonPath("$.displayName").value("Biometric Test"));
+        // Ключ удалён на сервере: менеджер паролей получит пустой список и уберёт его с устройства.
+        credentials.deleteAll(credentials.findAllByCredentialId(encode(device.id())));
+        mvc.perform(get("/api/passkeys/signals").with(user(device.email()).roles("STUDENT")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.allAcceptedCredentialIds").isEmpty());
+        mvc.perform(get("/api/passkeys/signals")).andExpect(status().is3xxRedirection());
+    }
+
+    @Test
     void signsInWithSyncedPasskey() throws Exception {
         // Google Password Manager и iCloud используют BE/BS, которых не было в старом fixture.
         Device device = registerDevice(0x18);
