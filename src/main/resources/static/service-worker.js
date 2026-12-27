@@ -1,5 +1,5 @@
 /**
- * Damulab Service Worker v7.
+ * Damulab Service Worker v8.
  *
  * Стратегия: network-first с записью в кэш; при офлайне — кэш, затем /offline.
  * SHELL_ASSETS предзагружаются при install: критичные страницы + статика.
@@ -7,7 +7,7 @@
  *
  * Версия кэша: меняй CACHE_NAME при обновлении shell-ресурсов, чтобы старый кэш очистился.
  */
-const CACHE_NAME = 'damulab-shell-v7';
+const CACHE_NAME = 'damulab-shell-v8';
 
 // Ресурсы публичной оболочки, кэшируемые при первом install.
 // /offline — обязателен: используется как fallback при отсутствии сети.
@@ -18,7 +18,11 @@ const SHELL_ASSETS = [
     '/css/fonts.css',
     '/icons/damulab-icon.svg',
     '/icons/icon-192.png',
-    '/icons/icon-512.png',
+    // Адреса из manifest (с ?v=): если иконка недоступна при фоновом обновлении приложения,
+    // Android берёт старую, уменьшает её ещё раз и показывает чёрную рамку.
+    '/icons/icon-192.png?v=2',
+    '/icons/icon-512.png?v=2',
+    '/icons/icon-maskable-512.png?v=2',
     '/manifest.webmanifest',
     '/fonts/manrope/Manrope-wght.ttf',
     '/fonts/nunito/Nunito-wght.ttf'

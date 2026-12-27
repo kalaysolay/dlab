@@ -42,7 +42,7 @@ class PwaSmokeTest {
                 // PNG-иконки обязательны для installability (Chrome не показывает «Установить» без них)
                 .andExpect(content().string(containsString("icon-192.png")))
                 .andExpect(content().string(containsString("icon-512.png")))
-                .andExpect(content().string(containsString("icon-maskable-512.png")))
+                .andExpect(content().string(containsString("icon-maskable-512.png?v=2")))
                 .andExpect(content().string(containsString("\"id\": \"/\"")))
                 .andExpect(content().string(containsString("\"client_mode\": \"focus-existing\"")))
                 .andExpect(content().string(containsString("\"handle_links\": \"preferred\"")))
@@ -54,9 +54,11 @@ class PwaSmokeTest {
     void serviceWorkerIsServedAndDoesNotCacheActivationTokens() throws Exception {
         mockMvc.perform(get("/service-worker.js"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("damulab-shell-v7")))
+                .andExpect(content().string(containsString("damulab-shell-v8")))
                 .andExpect(content().string(containsString("/activate-account")))
                 .andExpect(content().string(containsString("searchParams.has('token')")))
+                // Иконка установленного приложения доступна и при недоступном сервере (адрес как в manifest)
+                .andExpect(content().string(containsString("'/icons/icon-maskable-512.png?v=2'")))
                 // Офлайн-fallback должен быть прописан в SW
                 .andExpect(content().string(containsString("/offline")))
                 .andExpect(content().string(containsString("self.addEventListener('fetch'")))

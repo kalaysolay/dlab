@@ -161,9 +161,12 @@ tasks.register('generateVapidKeys', JavaExec) {
  * Рисует иконку Damulab через Java2D: синий фон, буква «D», зелёная полоска.
  * Координаты взяты из SVG viewBox="0 0 192 192".
  * withRadius=true — скруглённые углы (regular icon); false — прямые (maskable icon).
+ * Maskable-иконка без прозрачности, знак сдвинут в центр: так он целиком внутри безопасной зоны
+ * Android (круг 80% ширины). При смене рисунка увеличь ?v= в manifest.webmanifest и service-worker.js.
  */
 void renderDamulabIcon(File outFile, int size, boolean withRadius) {
-    def img = new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+    def img = new java.awt.image.BufferedImage(size, size,
+            withRadius ? java.awt.image.BufferedImage.TYPE_INT_ARGB : java.awt.image.BufferedImage.TYPE_INT_RGB)
     def g   = img.createGraphics()
     try {
         g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,  java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
@@ -177,6 +180,11 @@ void renderDamulabIcon(File outFile, int size, boolean withRadius) {
             g.fill(new java.awt.geom.RoundRectangle2D.Double(0, 0, size, size, 36 * sc, 36 * sc))
         } else {
             g.fillRect(0, 0, size, size)
+        }
+
+        // Знак занимает по высоте 55..160 из 192: поднимаем на 11.5, чтобы встал по центру маски
+        if (!withRadius) {
+            g.translate(0d, -11.5d * sc)
         }
 
         // Буква «D»: внешний контур минус внутренний вырез
