@@ -218,6 +218,27 @@ public class PasskeyService {
         }
     }
 
+    /**
+     * Данные для WebAuthn Signal API: менеджер паролей удаляет ключи этого аккаунта, которых нет
+     * в базе, и обновляет имя на карточке ключа. Пустой результат — у аккаунта ещё нет ключей.
+     */
+    @Transactional(readOnly = true)
+    public Optional<PasskeySignals> signals(String username) {
+        return users.findByEmailIgnoreCase(username)
+                .filter(user -> user.getWebAuthnUserHandle() != null)
+                .map(user -> new PasskeySignals(
+                        new ByteArray(user.getWebAuthnUserHandle()).getBase64Url(),
+                        credentials.findAllByUserEmailIgnoreCase(username).stream()
+                                .map(PasskeyCredential::getCredentialId)
+                                .toList(),
+                        user.getEmail(),
+                        user.getFullName()
+                ));
+    }
+
+    public record PasskeySignals(String userId, List<String> credentialIds, String name, String displayName) {
+    }
+
     /** Показывает, есть ли у аккаунта хотя бы один сохранённый публичный WebAuthn-ключ. */
     @Transactional(readOnly = true)
     public boolean hasPasskey(String username) {
