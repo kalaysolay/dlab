@@ -8553,6 +8553,8 @@ h2 {
 .biometric-secondary { color: #5141d9; padding: 8px; text-underline-offset: 4px; }
 .biometric-note { font-size: 13px; }
 .biometric-card .passkey-status:empty { display: none; }
+/* Вход по отпечатку — функция телефона: на компьютере с мышью блок в профиле не показываем. */
+@media (hover: hover) and (pointer: fine) { .passkey-settings { display: none; } }
 .biometric-touch { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; padding: 28px 16px; border: 0; border-radius: 24px; background: #f2f0ff; color: #3b2fc0; font: inherit; font-weight: 600; font-size: 17px; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .biometric-touch:hover, .biometric-touch:focus-visible { background: #e6e2ff; }
 .biometric-touch:focus-visible { outline: 3px solid #5141d9; outline-offset: 3px; }

@@ -6,6 +6,14 @@
     <th:block th:replace="~{fragments/pwa-head :: pwaHead}"></th:block>
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <title>Быстрый вход в Damulab</title>
+    <script>
+        // Сервер не отличает Mac от iPad по User-Agent. Без сенсорного экрана (мышь и наведение)
+        // это компьютер: предложение отпечатка пропускаем до отрисовки страницы.
+        if (window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches
+                && !(navigator.maxTouchPoints > 1)) {
+            window.location.replace('/dashboard');
+        }
+    </script>
 </head>
 <body class="biometric-page" data-passkey-setup>
 <main class="biometric-card">
