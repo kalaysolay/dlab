@@ -22,8 +22,9 @@
           name="vapid-public-key"
           th:content="${vapidPublicKey}">
 
-    <link rel="preload" th:href="@{/fonts/manrope/Manrope-wght.ttf}" as="font" type="font/ttf" crossorigin>
-    <link rel="preload" th:href="@{/fonts/nunito/Nunito-wght.ttf}" as="font" type="font/ttf" crossorigin>
+    <!-- Главная использует свои шрифты и задаёт ownFonts: лишние 440 КБ на медленной сети заметны. -->
+    <link rel="preload" th:unless="${ownFonts}" th:href="@{/fonts/manrope/Manrope-wght.ttf}" as="font" type="font/ttf" crossorigin>
+    <link rel="preload" th:unless="${ownFonts}" th:href="@{/fonts/nunito/Nunito-wght.ttf}" as="font" type="font/ttf" crossorigin>
     <link rel="stylesheet" th:href="@{/css/fonts.css}">
     <link rel="icon" type="image/svg+xml" th:href="@{/icons/damulab-icon.svg}">
     <script th:src="@{/js/app-entry.js(v=2)}"></script>
