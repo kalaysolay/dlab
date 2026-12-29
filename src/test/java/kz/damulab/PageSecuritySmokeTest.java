@@ -30,9 +30,28 @@ class PageSecuritySmokeTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("index"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Damulab.kz")))
-                .andExpect(content().string(Matchers.containsString("Разберись в теме.")))
+                .andExpect(content().string(Matchers.containsString("Узнайте, какие темы ребёнок понял")))
                 .andExpect(content().string(Matchers.containsString("/css/home.css")))
-                .andExpect(content().string(Matchers.containsString("/js/home.js")));
+                .andExpect(content().string(Matchers.containsString("/js/home.js")))
+                .andExpect(content().string(Matchers.containsString("href=\"/register\"")))
+                .andExpect(content().string(Matchers.containsString("href=\"/login\"")));
+    }
+
+    @Test
+    void homePageIsTranslatedToKazakh() throws Exception {
+        // Непереведённый ключ Thymeleaf выводит как ??home.key_kk??.
+        mockMvc.perform(get("/").param("lang", "kk"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(Matchers.containsString("Енді сен көр. 0,35 қайда?")))
+                .andExpect(content().string(Matchers.not(Matchers.containsString("??home."))));
+    }
+
+    @Test
+    void homePageOffersDashboardToAuthenticatedUser() throws Exception {
+        mockMvc.perform(get("/").with(user("parent@damulab.kz").roles("PARENT")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(Matchers.containsString("href=\"/dashboard\"")))
+                .andExpect(content().string(Matchers.not(Matchers.containsString("href=\"/register\""))));
     }
 
     @Test

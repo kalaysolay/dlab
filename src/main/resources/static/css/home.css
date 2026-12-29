@@ -1,278 +1,563 @@
 /*
- * Продолжение стилей публичной главной v2.
- * Файл подключается только в index.html: правила не попадают в кабинеты,
- * тесты, викторины, страницы входа и регистрации.
+ * Публичная главная. Файл подключается только в index.html, все правила
+ * начинаются с .home, поэтому кабинеты, тесты и вход не затронуты.
  */
-.home-redesign-body .app-shell {
-    width: min(1480px, calc(100% - 32px));
+@font-face {
+    font-family: "Geologica";
+    src: url("/fonts/geologica/Geologica-wght.woff2") format("woff2");
+    font-weight: 600 800;
+    font-display: swap;
 }
 
-.home-redesign-body .home-v2 {
-    width: min(1400px, calc(100% - 32px));
-    max-width: none;
+@font-face {
+    font-family: "Golos Text";
+    src: url("/fonts/golos/GolosText-wght.woff2") format("woff2");
+    font-weight: 400 900;
+    font-display: swap;
 }
 
-.home-v2 .home-v2-copy h1 {
-    font-size: clamp(2.6rem, 4.2vw, 4.25rem);
+.home-body {
+    background: #abefc6;
 }
 
-.home-v2-section-head {
-    display: grid;
-    gap: 8px;
-    margin-bottom: 27px;
-}
-
-.home-v2-section-head > span {
-    color: var(--home-v2-blue);
-    font-size: 0.75rem;
-    font-weight: 800;
-    letter-spacing: 0.065em;
-    text-transform: uppercase;
-}
-
-.home-v2 .home-v2-section-head h2 {
-    max-width: 760px;
-    margin: 0;
-    color: var(--home-v2-text);
-    font-size: clamp(1.7rem, 3vw, 2.35rem);
-    font-weight: 800;
-    letter-spacing: -0.035em;
-    line-height: 1.12;
-}
-
-.home-v2-steps,
-.home-v2-platform-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-}
-
-.home-v2-steps article {
-    min-height: 220px;
-    display: grid;
-    align-content: space-between;
-    padding: 24px;
-    background: var(--home-v2-surface);
-    border: 1px solid var(--home-v2-line);
-    border-radius: 16px;
-}
-
-.home-v2-steps article > span {
-    color: var(--home-v2-blue);
-    font-size: 0.78rem;
-    font-weight: 800;
-}
-
-.home-v2 .home-v2-steps h3,
-.home-v2 .home-v2-platform-grid h3 {
-    margin: auto 0 9px;
-    color: var(--home-v2-text);
-    font-size: 1.12rem;
-    font-weight: 800;
-    line-height: 1.25;
-}
-
-.home-v2-steps p,
-.home-v2-platform-grid p {
-    margin: 0;
-    color: var(--home-v2-muted);
-    font-size: 0.85rem;
+.home {
+    --home-ink: #0d2b26;
+    --home-pine: #0f5a4e;
+    --home-mint: #abefc6;
+    --home-pale: #e4f6ea;
+    --home-coral: #ff7d6b;
+    overflow: hidden;
+    color: var(--home-ink);
+    font-family: "Golos Text", "Manrope", "Segoe UI", system-ui, sans-serif;
+    font-size: 1.125rem;
+    font-weight: 400;
     line-height: 1.5;
 }
 
-.home-v2-platform-grid > a {
-    min-height: 150px;
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 15px;
+.home p,
+.home h1,
+.home h2,
+.home h3,
+.home figure {
+    margin: 0;
+    color: inherit;
+}
+
+.home h1,
+.home h2,
+.home h3,
+.home-brand span,
+.home-code i {
+    font-family: "Geologica", "Manrope", "Segoe UI", system-ui, sans-serif;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+}
+
+.home h2 {
+    font-size: clamp(2.125rem, 4.4vw, 3.5rem);
+    line-height: 1.04;
+}
+
+.home a:focus-visible,
+.home button:focus-visible {
+    outline: 3px solid var(--home-ink);
+    outline-offset: 3px;
+}
+
+.home-wrap {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1240px;
+    margin-inline: auto;
+    padding-inline: clamp(20px, 4vw, 48px);
+}
+
+/* Шапка */
+.home-top {
+    display: flex;
     align-items: center;
-    padding: 22px;
-    color: var(--home-v2-text);
-    background: var(--home-v2-surface);
-    border: 1px solid var(--home-v2-line);
-    border-radius: 16px;
-    transition: border-color 0.18s ease, transform 0.18s ease;
+    justify-content: space-between;
+    gap: 12px;
+    padding-block: 20px;
 }
 
-.home-v2-platform-grid > a:hover {
-    border-color: #9ab6ff;
+.home-brand,
+.home-nav,
+.home-nav a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--home-ink);
+}
+
+.home-brand {
+    gap: 12px;
     text-decoration: none;
-    transform: translateY(-2px);
 }
 
-.home-v2-platform-grid > a > span {
-    width: 46px;
-    height: 46px;
+.home-brand svg {
+    width: 40px;
+    height: 40px;
+}
+
+.home-brand span {
+    font-size: 1.375rem;
+}
+
+.home-nav {
+    gap: clamp(14px, 2vw, 28px);
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.home-nav a {
+    text-decoration: none;
+}
+
+.home-nav a:hover,
+.home-nav .home-nav-login {
+    text-decoration: underline;
+    text-underline-offset: 5px;
+}
+
+.home-button,
+.home-try button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 58px;
+    padding: 8px 30px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--home-ink);
+    color: #ffffff;
+    font: 700 1.125rem "Golos Text", "Manrope", "Segoe UI", system-ui, sans-serif;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.home-button:hover {
+    background: var(--home-pine);
+    color: #ffffff;
+    text-decoration: none;
+}
+
+/* Первый экран */
+.home-hero {
+    padding-block: clamp(20px, 4vw, 48px) 40px;
+}
+
+.home-hero-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    max-width: 800px;
+}
+
+.home .home-bubble {
+    padding: 11px 20px;
+    border-radius: 20px 20px 20px 4px;
+    background: #ffffff;
+    font-size: 1.1875rem;
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+.home .home-bubble-answer {
+    margin-left: clamp(36px, 12vw, 150px);
+    border-radius: 20px 20px 4px 20px;
+    background: var(--home-pine);
+    color: #ffffff;
+}
+
+.home h1 {
+    margin-top: 18px;
+    font-size: clamp(2.25rem, 5.3vw, 4.25rem);
+    line-height: 1.03;
+}
+
+.home .home-lead {
+    max-width: 500px;
+    margin: 14px 0 16px;
+    font-size: clamp(1.125rem, 1.6vw, 1.25rem);
+    text-wrap: pretty;
+}
+
+/*
+ * Прямая с темами. --at задаёт место темы на прямой, --stem высоту стойки.
+ * На широком экране прямая поднимается к тексту: справа от него пусто.
+ */
+.home-scale {
+    position: relative;
+    height: 320px;
+    margin-top: clamp(-150px, calc(640px - 100vw), 8px);
+}
+
+.home-scale::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 92px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--home-ink);
+}
+
+.home-scale-topic {
+    position: absolute;
+    right: calc(100% - var(--at));
+    bottom: 94px;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    height: var(--stem);
+    padding-right: 14px;
+    border-right: 3px solid var(--home-ink);
+    font-size: 1rem;
+    line-height: 1.25;
+    text-align: right;
+    transform: translateX(1.5px);
+}
+
+.home-scale-topic::after {
+    content: "";
+    position: absolute;
+    right: -15.5px;
+    bottom: -14px;
+    width: 28px;
+    height: 28px;
+    box-sizing: border-box;
+    border: 4px solid var(--home-ink);
+    border-radius: 50%;
+    background: var(--home-coral);
+}
+
+.home-scale-topic.is-low { --at: 40%; --stem: 64px; }
+.home-scale-topic.is-mid { --at: 70%; --stem: 134px; }
+.home-scale-topic.is-high { --at: 90%; --stem: 204px; }
+
+.home-scale-ends {
+    position: absolute;
+    inset: auto 0 54px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.home-scale-zones {
+    position: absolute;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+    gap: 4px;
+    font-size: clamp(0.9375rem, 1.5vw, 1.1875rem);
+    font-weight: 600;
+}
+
+.home-scale-zones span {
     display: grid;
     place-items: center;
-    color: var(--home-v2-blue);
-    background: #edf3ff;
-    border-radius: 13px;
-    font-size: 0.8rem;
-    font-weight: 800;
+    height: 46px;
+    border-radius: 23px 6px 6px 23px;
+    background: #ffffff;
 }
 
-.home-v2-platform-grid small {
+.home-scale-zones span + span {
+    border-radius: 6px 23px 23px 6px;
+    background: var(--home-pine);
+    color: #ffffff;
+}
+
+/* Задание для ребёнка */
+.home-try {
+    padding-block: clamp(56px, 7vw, 96px);
+    background: var(--home-pine);
+    color: #ffffff;
+}
+
+.home .home-try h2 {
+    margin-bottom: 16px;
+    font-size: clamp(2.125rem, 5vw, 4rem);
+}
+
+.home-line {
+    position: relative;
+    height: 64px;
+    margin-top: 76px;
+}
+
+.home-line input {
+    position: relative;
     display: block;
-    margin-bottom: 5px;
-    color: var(--home-v2-blue);
-    font-size: 0.7rem;
+    width: 100%;
+    height: 64px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: grab;
 }
 
-.home-v2-platform-grid h3 {
-    margin: 0 0 6px !important;
+.home-line input:focus-visible {
+    outline: 3px solid var(--home-mint);
+    outline-offset: 2px;
+    border-radius: 14px;
 }
 
-@media (max-width: 1020px) {
-    .home-v2-hero {
-        grid-template-columns: 1fr;
-    }
+.home-line input::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background: #ffffff;
+}
 
-    .home-v2-copy {
-        padding: 48px 36px 26px;
-    }
+.home-line input::-moz-range-track {
+    height: 6px;
+    border-radius: 3px;
+    background: #ffffff;
+}
 
-    .home-v2-slider {
-        margin: 18px 32px 36px;
-    }
+.home-line input::-webkit-slider-thumb {
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    margin-top: -19px;
+    border: 5px solid #ffffff;
+    border-radius: 50%;
+    background: var(--home-coral);
+    -webkit-appearance: none;
+}
+
+.home-line input::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    border: 5px solid #ffffff;
+    border-radius: 50%;
+    background: var(--home-coral);
+}
+
+/* Центр ползунка не доходит до краёв на половину своей ширины (22px), метка считается так же. */
+.home-line-target {
+    position: absolute;
+    top: -26px;
+    left: calc(22px + (100% - 44px) * var(--at, 0));
+    width: 4px;
+    height: 84px;
+    margin-left: -2px;
+    background: var(--home-mint);
+    pointer-events: none;
+}
+
+.home-line-target[hidden] {
+    display: none;
+}
+
+.home-line-target span {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    color: var(--home-mint);
+    font-weight: 700;
+    transform: translateX(-50%);
+}
+
+.home-line-marks {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    padding-inline: 16px;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.home-line-marks span:last-child {
+    text-align: right;
+}
+
+.home-try-result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 20px 32px;
+    min-height: 116px;
+    margin-top: 32px;
+}
+
+.home-try-result button {
+    min-width: 190px;
+    background: #ffffff;
+    color: var(--home-ink);
+}
+
+.home .home-try-result button:focus-visible {
+    outline-color: var(--home-mint);
+}
+
+.home-try-result p {
+    flex: 1 1 300px;
+    max-width: 640px;
+}
+
+/* Белая часть страницы: фон тянется на всю ширину, содержимое остаётся в .home-wrap. */
+.home-report,
+.home-kid,
+.home-footer {
+    background: #ffffff;
+    box-shadow: 0 0 0 100vmax #ffffff;
+    clip-path: inset(0 -100vmax);
+}
+
+.home-report {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 40px 72px;
+    padding-block: clamp(56px, 7vw, 104px);
+}
+
+.home-report > div {
+    flex: 1 1 340px;
+}
+
+.home-report > figure {
+    flex: 1 1 420px;
+    min-width: 0;
+}
+
+.home .home-report-lead {
+    max-width: 460px;
+    margin-top: 20px;
+    text-wrap: pretty;
+}
+
+.home-message {
+    display: grid;
+    gap: 18px;
+    padding: clamp(22px, 3vw, 36px);
+    border-radius: 28px 28px 28px 6px;
+    background: var(--home-pale);
+    line-height: 1.45;
+}
+
+.home-message strong,
+.home-message p > span {
+    display: block;
+}
+
+.home .home-message-tip {
+    padding: 16px 20px;
+    border-radius: 16px;
+    background: #ffffff;
+}
+
+.home figcaption {
+    margin-top: 12px;
+    color: #45605a;
+    font-size: 0.9375rem;
+}
+
+.home-kid {
+    padding-bottom: clamp(56px, 7vw, 104px);
+}
+
+.home-kid ul {
+    margin: 32px 0 0;
+    padding: 0;
+    border-bottom: 2px solid var(--home-ink);
+    list-style: none;
+}
+
+.home-kid li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 190px;
+    align-items: center;
+    gap: 16px 48px;
+    padding-block: 32px;
+    border-top: 2px solid var(--home-ink);
+}
+
+.home h3 {
+    font-size: clamp(1.5rem, 2.6vw, 2rem);
+    line-height: 1.12;
+}
+
+.home-bars,
+.home-code,
+.home-days {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+}
+
+.home-bars i {
+    width: 28px;
+    height: 22px;
+    border-radius: 5px;
+    background: var(--home-pine);
+}
+
+.home-bars i:nth-child(2) { height: 38px; }
+.home-bars i:nth-child(3) { height: 54px; background: var(--home-coral); }
+.home-bars i:nth-child(4) { height: 40px; }
+.home-bars i:nth-child(5) { height: 66px; }
+
+.home-code i {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 46px;
+    border-radius: 8px;
+    background: var(--home-mint);
+    font-size: 1.1875rem;
+    font-style: normal;
+}
+
+.home-days i {
+    box-sizing: border-box;
+    width: 20px;
+    height: 20px;
+    border: 3px solid var(--home-ink);
+    border-radius: 50%;
+    background: var(--home-coral);
+}
+
+.home-days i:nth-child(n + 6) {
+    background: transparent;
+}
+
+.home-final .home-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 32px;
+    padding-block: clamp(56px, 7vw, 96px);
+}
+
+.home-final h2 {
+    flex: 1 1 340px;
+    max-width: 640px;
+}
+
+.home-final .home-wrap > div {
+    display: grid;
+    justify-items: start;
+    gap: 14px;
+}
+
+.home-footer {
+    padding-block: 28px;
+    font-size: 1rem;
 }
 
 @media (max-width: 760px) {
-    /*
-     * home.css подключается после app.css, поэтому базовая ширина оболочки
-     * выше иначе возвращает на мобильном лишние 32 px справа. На узком экране
-     * главная должна занимать весь viewport, как и остальные страницы.
-     */
-    .home-redesign-body .app-shell {
-        width: 100%;
-    }
-
-    /*
-     * Пункты публичного меню помещаем в одну адаптивную строку без нативного
-     * горизонтального скролла. Первая колонка с языком может сжиматься, а
-     * ссылки остаются полностью видимыми и удобными для нажатия.
-     */
-    .home-redesign-body .topbar {
-        gap: 12px;
-        padding: 12px 16px 14px;
-    }
-
-    .home-redesign-body .topbar .nav {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto auto;
-        width: 100%;
-        overflow-x: visible;
-        gap: 4px;
-    }
-
-    .home-redesign-body .topbar .language-select-wrap,
-    .home-redesign-body .topbar .language-form {
-        min-width: 0;
-    }
-
-    .home-redesign-body .topbar .language-select {
-        width: 100%;
-        min-width: 0;
-    }
-
-    .home-redesign-body .topbar .nav > a {
-        justify-content: center;
-        padding-inline: 10px;
-    }
-
-    .home-redesign-body .home-v2 {
-        width: min(100% - 20px, 1280px);
-        margin-top: 12px;
-    }
-
-    .home-v2-hero {
-        min-height: 0;
-        border-radius: 18px;
-    }
-
-    .home-v2-copy {
-        padding: 38px 20px 24px;
-    }
-
-    .home-v2 .home-v2-copy h1 {
-        font-size: clamp(2.45rem, 12vw, 3.7rem);
-    }
-
-    .home-v2-copy > p {
-        font-size: 0.95rem;
-    }
-
-    .home-v2-primary {
-        width: 100%;
-    }
-
-    .home-v2-slider {
-        min-height: 520px;
-        margin: 14px 10px 18px;
-    }
-
-    .home-v2-slides {
-        min-height: 410px;
-    }
-
-    .home-v2-slide {
-        grid-template-columns: 1fr;
-        gap: 16px;
-        align-content: center;
-        padding: 25px 18px;
-    }
-
-    .home-v2-visual-stack {
-        min-height: 190px;
-    }
-
-    .home-v2-benefits,
-    .home-v2-steps,
-    .home-v2-platform-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .home-v2-benefits article {
-        justify-content: flex-start;
-    }
-
-    .home-v2-benefits article + article {
-        border-top: 1px solid var(--home-v2-line);
-        border-left: 0;
-    }
-
-    .home-v2-section {
-        padding: 58px 4px 0;
-    }
-
-    .home-v2-platform {
-        padding-bottom: 58px;
-    }
-
-    .home-v2-steps article {
-        min-height: 185px;
-    }
-}
-
-@media (max-width: 380px) {
-    .home-redesign-body .topbar {
-        padding-inline: 12px;
-    }
-
-    .home-redesign-body .topbar .language-icon {
-        display: none;
-    }
-
-    .home-redesign-body .topbar .language-select-wrap,
-    .home-redesign-body .topbar .nav > a {
-        padding-inline: 7px;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .home-v2-slide,
-    .home-v2-primary,
-    .home-v2-platform-grid > a {
-        transition: none;
+    .home-kid li {
+        grid-template-columns: minmax(0, 1fr);
     }
 }

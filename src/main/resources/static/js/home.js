@@ -1,47 +1,69 @@
 (() => {
-    const slider = document.querySelector("[data-home-slider]");
-    if (!slider) {
+    const root = document.querySelector("[data-home-try]");
+    if (!root) {
         return;
     }
 
-    const slides = Array.from(slider.querySelectorAll("[data-home-slide]"));
-    const dots = Array.from(slider.querySelectorAll("[data-home-slide-to]"));
-    const counter = slider.querySelector("[data-home-slide-counter]");
-    const previousButton = slider.querySelector("[data-home-slide-prev]");
-    const nextButton = slider.querySelector("[data-home-slide-next]");
-    let activeIndex = 0;
+    const texts = root.dataset;
+    const title = root.querySelector("[data-try-title]");
+    const input = root.querySelector("[data-try-input]");
+    const target = root.querySelector("[data-try-target]");
+    const button = root.querySelector("[data-try-button]");
+    const verdict = root.querySelector("[data-try-verdict]");
+    const why = root.querySelector("[data-try-why]");
+    const tasks = [
+        { answer: 0.35, why: texts.why1 },
+        { answer: 0.07, why: texts.why2 },
+        { answer: 0.8, why: texts.why3 }
+    ];
+    // Рукой точно попасть в сотую трудно, поэтому засчитываем промах до 0,02.
+    const tolerance = 0.025;
+    let index = 0;
+    let state = "answering"; // answering | wrong | correct
 
-    /**
-     * Переключает только презентационные слайды на публичной главной.
-     * Автопрокрутки намеренно нет: пользователь сам управляет контентом,
-     * а страница не создаёт лишнего движения и не зависит от таймеров.
-     */
-    function showSlide(requestedIndex) {
-        activeIndex = (requestedIndex + slides.length) % slides.length;
+    const format = (value) => String(Number(value)).replace(".", ",");
 
-        slides.forEach((slide, index) => {
-            const active = index === activeIndex;
-            slide.classList.toggle("is-active", active);
-            slide.setAttribute("aria-hidden", String(!active));
-        });
-
-        dots.forEach((dot, index) => {
-            const active = index === activeIndex;
-            dot.classList.toggle("is-active", active);
-            dot.setAttribute("aria-pressed", String(active));
-        });
-
-        if (counter) {
-            const current = String(activeIndex + 1).padStart(2, "0");
-            const total = String(slides.length).padStart(2, "0");
-            counter.textContent = `${current} / ${total}`;
-        }
+    function reset() {
+        state = "answering";
+        target.hidden = true;
+        verdict.textContent = "";
+        why.textContent = "";
+        button.textContent = texts.check;
     }
 
-    dots.forEach((dot) => {
-        dot.addEventListener("click", () => showSlide(Number(dot.dataset.homeSlideTo)));
+    function check() {
+        const task = tasks[index];
+        const difference = Number(input.value) - task.answer;
+        state = Math.abs(difference) < tolerance ? "correct" : "wrong";
+
+        target.style.setProperty("--at", task.answer);
+        target.firstElementChild.textContent = format(task.answer);
+        target.hidden = false;
+        verdict.textContent = state === "correct"
+            ? texts.correct
+            : (difference > 0 ? texts.left : texts.right).replace("{n}", format(input.value));
+        why.textContent = task.why;
+        button.textContent = state === "correct" ? texts.next : texts.retry;
+    }
+
+    // Сдвинул точку после проверки: старый вывод к ней уже не относится.
+    // После верного ответа оставляем кнопку следующего числа.
+    input.addEventListener("input", () => {
+        if (state === "wrong") {
+            reset();
+        }
     });
 
-    previousButton?.addEventListener("click", () => showSlide(activeIndex - 1));
-    nextButton?.addEventListener("click", () => showSlide(activeIndex + 1));
+    button.addEventListener("click", () => {
+        if (state === "answering") {
+            check();
+            return;
+        }
+        if (state === "correct") {
+            index = (index + 1) % tasks.length;
+            title.textContent = texts.title.replace("{n}", format(tasks[index].answer));
+            input.value = "0.5";
+        }
+        reset();
+    });
 })();
