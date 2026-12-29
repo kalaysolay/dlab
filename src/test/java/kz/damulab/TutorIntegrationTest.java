@@ -49,6 +49,7 @@ import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequ
 import kz.damulab.ai.AiProviderCode;
 import kz.damulab.ai.AiRuntimeSettingRepository;
 import kz.damulab.ai.AiUsageType;
+import kz.damulab.common.StudentLimitExemptions;
 import kz.damulab.tutor.TutorProperties;
 
 /** Репетитор и поиск целиком; вместо внешнего AI отвечает локальный HTTP-сервер, который запоминает запросы. */
@@ -75,6 +76,8 @@ class TutorIntegrationTest {
     private AiRuntimeSettingRepository settings;
     @Autowired
     private TutorProperties properties;
+    @Autowired
+    private StudentLimitExemptions exemptions;
 
     @DynamicPropertySource
     static void localProvider(DynamicPropertyRegistry registry) throws Exception {
@@ -112,6 +115,7 @@ class TutorIntegrationTest {
         lessonAnswer = null;
         properties.setEnabled(true);
         properties.setPhotoEnabled(true);
+        exemptions.setExemptStudentIds(java.util.Set.of());
         properties.setStudentDailyRequests(60);
         properties.setStudentDailyPhotos(10);
         properties.setTotalDailyRequests(1000);
@@ -198,6 +202,21 @@ class TutorIntegrationTest {
         ask(null, "И ещё", null).andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.error").value("tutor_limit_total"));
         assertThat(REQUESTS).hasSize(2);
+    }
+
+    @Test
+    void exemptStudentSkipsPersonalLimitButNotTheSharedOne() throws Exception {
+        properties.setStudentDailyRequests(1);
+        ask(null, "Первый", null).andExpect(status().isOk());
+        ask(null, "Второй", null).andExpect(status().isTooManyRequests());
+        exemptions.setExemptStudentIds(java.util.Set.of(jdbc.queryForObject(
+                "select p.id from student_profiles p join app_users u on u.id = p.user_id where u.email = ?",
+                Long.class, STUDENT)));
+        ask(null, "Второй", null).andExpect(status().isOk());
+        // Расход тестировщика продолжает считаться, поэтому общий потолок срабатывает и для него.
+        properties.setTotalDailyRequests(2);
+        ask(null, "Третий", null).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error").value("tutor_limit_total"));
     }
 
     @Test

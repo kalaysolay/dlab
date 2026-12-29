@@ -1,5 +1,6 @@
 package kz.damulab.speaking;
 
+import kz.damulab.common.StudentLimitExemptions;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.*;
@@ -31,16 +32,18 @@ public class SpeakingSessionService {
     private final SpeakingGenerationRepository generations;
     private final SpeakingCloudProperties cloud;
     private final SpeakingLlmClient llm;
+    private final StudentLimitExemptions exemptions;
     public SpeakingSessionService(SpeakingAccess access, SpeakingScenarioCatalog catalog,
             SpeakingSessionRepository sessions, SpeakingTurnRepository turns,
             SpeakingObservationRepository observations, SpeakingFeedbackService feedback,
             SpeakingTutor tutor, ObjectMapper mapper, Clock clock, SpeakingDailyUsageRepository usage,
             SpeakingVoiceAttemptRepository voiceAttempts,SpeakingVoiceStore voiceStore,SpeakingTranscriber transcriber,
-            SpeakingGenerationRepository generations,SpeakingCloudProperties cloud,SpeakingLlmClient llm) {
+            SpeakingGenerationRepository generations,SpeakingCloudProperties cloud,SpeakingLlmClient llm,
+            StudentLimitExemptions exemptions) {
         this.access=access; this.catalog=catalog; this.sessions=sessions; this.turns=turns;
         this.observations=observations; this.feedback=feedback; this.tutor=tutor; this.mapper=mapper; this.clock=clock; this.usage=usage;
         this.voiceAttempts=voiceAttempts; this.voiceStore=voiceStore; this.transcriber=transcriber;
-        this.generations=generations;this.cloud=cloud;this.llm=llm;
+        this.generations=generations;this.cloud=cloud;this.llm=llm;this.exemptions=exemptions;
     }
 
     /** Создаёт сессию с первой репликой ИИ без входа ученика; повтор ключа не создаёт вторую запись. */
@@ -200,7 +203,7 @@ public class SpeakingSessionService {
                 .map(SpeakingSessionService::spokenText).orElseThrow(SpeakingSessionService::missing);
         if(question.isBlank())throw missing();
         var daily=daily(session.studentId);
-        if(daily.speechCalls>=MAX_DAILY_SPEECH)throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"speaking_speech_daily_limit");
+        if(!exemptions.isExempt(session.studentId)&&daily.speechCalls>=MAX_DAILY_SPEECH)throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"speaking_speech_daily_limit");
         daily.speechCalls++;usage.save(daily);return question;
     }
     /** Последняя реплика беседы состоит из одной реакции без вопроса, её тоже нужно озвучить. */

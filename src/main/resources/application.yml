@@ -101,6 +101,9 @@ damulab:
     student-daily-photos: ${TUTOR_STUDENT_DAILY_PHOTOS:10}
     total-daily-requests: ${TUTOR_TOTAL_DAILY_REQUESTS:1000}
     retention-days: ${TUTOR_RETENTION_DAYS:30}
+  limits:
+    # id учеников-тестировщиков через запятую: без личных дневных лимитов репетитора и разговорника. Общие лимиты действуют.
+    exempt-student-ids: ${LIMIT_EXEMPT_STUDENT_IDS:}
   auth:
     google:
       # Включается только при наличии OAuth client в Google Cloud Console.

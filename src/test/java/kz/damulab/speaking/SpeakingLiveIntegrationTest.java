@@ -78,6 +78,7 @@ class SpeakingLiveIntegrationTest {
     @Autowired SpeakingSessionService sessionStore;
     @Autowired SpeakingBudgetProperties budgetProperties;
     @Autowired SpeakingBudgetService budget;
+    @Autowired kz.damulab.common.StudentLimitExemptions exemptions;
     @Autowired SpeakingVoiceService voiceService;
     @Autowired kz.damulab.users.StudentProfileRepository profiles;
     @Autowired kz.damulab.users.AppUserRepository users;
@@ -85,6 +86,7 @@ class SpeakingLiveIntegrationTest {
     @SpyBean SpeakingAudioProcessor audio;
 
     @BeforeEach void reset(){
+        exemptions.setExemptStudentIds(Set.of());
         sessions.deleteAll();usage.deleteAll();CALLS.clear();RESPONSES.clear();Mockito.reset(client,audio);
         automatic=null;
         jdbc.update("delete from speaking_budget_accounts where scope_key<>'module'");
@@ -133,6 +135,19 @@ class SpeakingLiveIntegrationTest {
         assertThat(CALLS).allSatisfy(call->assertThat(call.auth()).isEqualTo("Bearer test-deepseek"));
         var body=JSON.readTree(CALLS.get(1).body());assertThat(body.path("model").asText()).isEqualTo("selected-test-model");
         assertThat(body.path("thinking").path("type").asText()).isEqualTo("disabled");
+    }
+
+    @Test void exemptStudentPassesPersonalSpeechAndMoneyLimitsButNotTheModuleLimit()throws Exception{
+        var session=create();jdbc.update("update speaking_daily_usage set speech_calls=72");
+        budgetProperties.setStudentDailyUsd(java.math.BigDecimal.ZERO);
+        speech(session).andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("speaking_speech_daily_limit"));
+        exemptions.setExemptStudentIds(Set.of(profiles.findByUserEmailIgnoreCase(STUDENT).orElseThrow().getId()));
+        budgetProperties.setModuleDailyUsd(java.math.BigDecimal.ZERO);
+        speech(session).andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("speaking_budget_module_limit"));
+        assertThat(CALLS).isEmpty();
+        budgetProperties.setModuleDailyUsd(new java.math.BigDecimal("20.00"));
+        RESPONSES.add(new Response(200,"audio/mpeg",mp3(),null,null));
+        speech(session).andExpect(status().isOk());assertThat(CALLS).hasSize(1);
     }
 
     @Test void monetaryLimitsRejectBeforeAnyExternalRequest()throws Exception{

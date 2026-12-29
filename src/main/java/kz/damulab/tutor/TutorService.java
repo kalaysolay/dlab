@@ -1,5 +1,6 @@
 package kz.damulab.tutor;
 
+import kz.damulab.common.StudentLimitExemptions;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -52,6 +53,7 @@ public class TutorService {
     private final TutorStore store;
     private final TutorLlmClient llm;
     private final StudentProfileRepository students;
+    private final StudentLimitExemptions exemptions;
     private final Clock clock;
     private final ZoneId zone;
 
@@ -60,6 +62,7 @@ public class TutorService {
             TutorStore store,
             TutorLlmClient llm,
             StudentProfileRepository students,
+            StudentLimitExemptions exemptions,
             Clock clock,
             @Value("${damulab.ui.server-time-zone:Asia/Almaty}") String zone
     ) {
@@ -67,6 +70,7 @@ public class TutorService {
         this.store = store;
         this.llm = llm;
         this.students = students;
+        this.exemptions = exemptions;
         this.clock = clock;
         this.zone = ZoneId.of(zone);
     }
@@ -257,8 +261,11 @@ public class TutorService {
         if (store.totalRequests(day) >= properties.getTotalDailyRequests()) {
             throw new TutorException(HttpStatus.TOO_MANY_REQUESTS, "tutor_limit_total");
         }
+        // Тестировщика личный лимит не останавливает, но расход записываем: он входит в общий потолок выше.
+        boolean exempt = exemptions.isExempt(student.getId());
         if (!store.reserve(student.getId(), day, photos,
-                properties.getStudentDailyRequests(), properties.getStudentDailyPhotos())) {
+                exempt ? Integer.MAX_VALUE : properties.getStudentDailyRequests(),
+                exempt ? Integer.MAX_VALUE : properties.getStudentDailyPhotos())) {
             throw new TutorException(HttpStatus.TOO_MANY_REQUESTS,
                     photos > 0 ? "tutor_limit_photo" : "tutor_limit_student");
         }

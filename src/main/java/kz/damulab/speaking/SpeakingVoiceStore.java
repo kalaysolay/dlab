@@ -1,5 +1,6 @@
 package kz.damulab.speaking;
 
+import kz.damulab.common.StudentLimitExemptions;
 import java.time.*;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -15,10 +16,11 @@ class SpeakingVoiceStore {
     private final SpeakingSessionRepository sessions;
     private final SpeakingVoiceAttemptRepository attempts;
     private final SpeakingDailyUsageRepository usage;
+    private final StudentLimitExemptions exemptions;
     private final Clock clock;
     SpeakingVoiceStore(SpeakingAccess access,SpeakingSessionRepository sessions,SpeakingVoiceAttemptRepository attempts,
-            SpeakingDailyUsageRepository usage,Clock clock) {
-        this.access=access; this.sessions=sessions; this.attempts=attempts; this.usage=usage; this.clock=clock;
+            SpeakingDailyUsageRepository usage,StudentLimitExemptions exemptions,Clock clock) {
+        this.access=access; this.sessions=sessions; this.attempts=attempts; this.usage=usage; this.exemptions=exemptions; this.clock=clock;
     }
 
     /** Атомарно резервирует минуту дневного бюджета; повтор того же запроса не запускает второй ASR. */
@@ -43,7 +45,8 @@ class SpeakingVoiceStore {
         var daily=usage.findByStudentIdAndDay(student,day).orElseGet(()->{
             var item=new SpeakingDailyUsage(); item.studentId=student; item.day=day; return item;
         });
-        if(daily.audioSeconds+60>900) throw error(429,"speaking_audio_daily_limit");
+        // Снимаем только дневной предел: частота запросов ниже защищает декодер от зациклившейся страницы.
+        if(!exemptions.isExempt(student) && daily.audioSeconds+60>900) throw error(429,"speaking_audio_daily_limit");
         if(daily.voiceWindow==null || !daily.voiceWindow.plusMinutes(1).isAfter(now)) {
             daily.voiceWindow=now; daily.voiceRequests=0;
         }

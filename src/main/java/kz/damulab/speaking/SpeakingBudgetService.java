@@ -1,5 +1,6 @@
 package kz.damulab.speaking;
 
+import kz.damulab.common.StudentLimitExemptions;
 import java.math.*;
 import java.time.*;
 import java.util.Map;
@@ -14,9 +15,10 @@ class SpeakingBudgetService {
     private final SpeakingBudgetRepository accounts;
     private final SpeakingBudgetProperties prices;
     private final SpeakingAccess access;
+    private final StudentLimitExemptions exemptions;
     private final Clock clock;
-    SpeakingBudgetService(SpeakingBudgetRepository accounts,SpeakingBudgetProperties prices,SpeakingAccess access,Clock clock){
-        this.accounts=accounts;this.prices=prices;this.access=access;this.clock=clock;
+    SpeakingBudgetService(SpeakingBudgetRepository accounts,SpeakingBudgetProperties prices,SpeakingAccess access,StudentLimitExemptions exemptions,Clock clock){
+        this.accounts=accounts;this.prices=prices;this.access=access;this.exemptions=exemptions;this.clock=clock;
     }
     boolean priced(SpeakingMetrics.Stage stage,String model){
         return switch(stage){case STT->model.equals("DEEPGRAM:nova-3");case TTS->model.startsWith("DEEPGRAM:aura-2-");
@@ -35,7 +37,8 @@ class SpeakingBudgetService {
         // Создание ученического счётчика тоже под module-lock: первый запрос двух вкладок не обходит unique key.
         var own=accounts.findById(key).orElseGet(()->{var a=new SpeakingBudgetAccount();a.key=key;a.studentId=student;return a;});
         own.reset(today);
-        if(amount>studentLimit-own.reserved)throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"speaking_budget_student_limit");
+        // Тестировщику личный лимит не мешает, но общий лимит модуля ниже действует и на него.
+        if(!exemptions.isExempt(student)&&amount>studentLimit-own.reserved)throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"speaking_budget_student_limit");
         if(amount>moduleLimit-module.reserved)throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"speaking_budget_module_limit");
         own.add(amount,stage);module.add(amount,stage);accounts.save(own);accounts.flush();
     }

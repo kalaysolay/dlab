@@ -41,6 +41,7 @@ class SpeakingIntegrationTest {
     @Autowired SpeakingObservationRepository observations;
     @Autowired SpeakingDailyUsageRepository usage;
     @Autowired SpeakingProperties properties;
+    @Autowired kz.damulab.common.StudentLimitExemptions exemptions;
     @Autowired SpeakingScenarioCatalog catalog;
     @Autowired StudentProfileRepository students;
     @Autowired AppUserRepository users;
@@ -54,6 +55,7 @@ class SpeakingIntegrationTest {
     @BeforeEach
     void resetModuleOnly() {
         observations.deleteAll(); turns.deleteAll(); sessions.deleteAll(); usage.deleteAll();
+        exemptions.setExemptStudentIds(java.util.Set.of());
         properties.setEnabled(true); properties.setPilotOnly(false); properties.setAllowedStudentIds(List.of());
         Mockito.reset(tutor);
         Mockito.reset(transcriber);
@@ -494,6 +496,11 @@ class SpeakingIntegrationTest {
         voiceAttempts.deleteAll();jdbc.update("update speaking_daily_usage set audio_seconds=900,voice_requests=0");
         upload(session,UUID.randomUUID(),wavHeader()).andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("speaking_audio_daily_limit"));
+        // Исключение снимает дневной предел, но не ограничение частоты.
+        exemptions.setExemptStudentIds(java.util.Set.of(students.findByUserEmailIgnoreCase(STUDENT).orElseThrow().getId()));
+        for(int i=0;i<6;i++)upload(session,UUID.randomUUID(),wavHeader()).andExpect(status().isOk());
+        upload(session,UUID.randomUUID(),wavHeader()).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("speaking_voice_rate_limit"));
     }
 
     @Test
