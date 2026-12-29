@@ -63,3 +63,7 @@ window.DamulabTutorMarkdown = {
         return response.json();
     }
 };
+
+// Готовый текст уже лежит на странице (разбор, урок): форматируем его сразу после загрузки.
+document.querySelectorAll("[data-tutor-markdown]").forEach((node) =>
+    window.DamulabTutorMarkdown.render(node, node.textContent));

@@ -27,12 +27,26 @@
 
         <section class="panel" th:if="${!query.isEmpty()}">
             <h2 th:text="#{tutor.search.lessons}">Уроки</h2>
-            <p class="muted-line" th:if="${#lists.isEmpty(results)}" th:text="#{tutor.search.empty}">Подходящих уроков пока нет.</p>
+            <!-- Проверенных уроков нет: показываем написанный ИИ раньше или пишем новый (tutor-search.js). -->
+            <th:block th:if="${#lists.isEmpty(results) and #lists.isEmpty(aiLessons)}">
+                <p class="muted-line" th:unless="${tutorAvailable}" th:text="#{tutor.search.empty}">Подходящих уроков пока нет.</p>
+                <div id="tutor-new-lesson" th:if="${tutorAvailable}" aria-live="polite"
+                     th:attr="data-query=${query},data-badge=#{tutor.lesson.badge},data-empty=#{tutor.search.empty},data-error-general=#{tutor.lesson.error},data-error-config=#{tutor.error.config},data-error-limit=#{tutor.error.limit}">
+                    <p class="tutor-thinking" th:text="#{tutor.lesson.writing}">Готового урока пока нет, пишу его для тебя…</p>
+                </div>
+            </th:block>
             <div class="tutor-results">
                 <a class="lecture-subject-card" th:each="lesson : ${results}" th:href="@{/student/lectures/{id}(id=${lesson.id()})}">
                     <span class="lecture-subject-copy">
                         <strong th:text="${kk ? lesson.titleKk() : lesson.titleRu()}">Урок</strong>
                         <small th:text="${(kk ? lesson.subjectKk() : lesson.subjectRu()) + ' · ' + (kk ? lesson.gradeKk() : lesson.gradeRu())}">Математика · 5 класс</small>
+                    </span>
+                    <span class="chev" aria-hidden="true">›</span>
+                </a>
+                <a class="lecture-subject-card" th:each="lesson : ${aiLessons}" th:href="@{/student/ai-lessons/{id}(id=${lesson.id()})}">
+                    <span class="lecture-subject-copy">
+                        <strong th:text="${lesson.title()}">Урок</strong>
+                        <small class="tutor-badge" th:text="#{tutor.lesson.badge}">Написал ИИ</small>
                     </span>
                     <span class="chev" aria-hidden="true">›</span>
                 </a>

@@ -1,5 +1,7 @@
 package kz.damulab.tutor;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -115,6 +117,55 @@ class TutorStore {
         } catch (DuplicateKeyException ignored) {
             // Такой же запрос одновременно задал другой ученик: достаточно одной записи.
         }
+    }
+
+    /** Уроки для класса и языка ученика: чужой класс дал бы материал не того уровня. */
+    List<AiLesson> lessons(Integer gradeNo, String language) {
+        return jdbc.query("""
+                select id, title, grade_no, language, content, created_at from tutor_lessons
+                where language = ? and coalesce(grade_no, 0) = ? order by id
+                """, TutorStore::lesson, language, gradeNo == null ? 0 : gradeNo);
+    }
+
+    /** Все уроки для проверки администратором, новые сверху. */
+    List<AiLesson> latestLessons() {
+        return jdbc.query("""
+                select id, title, grade_no, language, content, created_at from tutor_lessons
+                order by id desc limit 200
+                """, TutorStore::lesson);
+    }
+
+    Optional<AiLesson> lesson(Long id) {
+        return jdbc.query("select id, title, grade_no, language, content, created_at from tutor_lessons where id = ?",
+                TutorStore::lesson, id).stream().findFirst();
+    }
+
+    Optional<AiLesson> lessonByKey(String key) {
+        return jdbc.query("""
+                select id, title, grade_no, language, content, created_at from tutor_lessons where cache_key = ?
+                """, TutorStore::lesson, key).stream().findFirst();
+    }
+
+    /** Одинаковый запрос двух учеников одновременно даёт одну запись: второй получает урок первого. */
+    AiLesson saveLesson(String key, Integer gradeNo, String language, String title, String content) {
+        try {
+            jdbc.update("""
+                    insert into tutor_lessons(cache_key, grade_no, language, title, content, created_at)
+                    values (?, ?, ?, ?, ?, ?)
+                    """, key, gradeNo, language, title, content, OffsetDateTime.now());
+        } catch (DuplicateKeyException ignored) {
+            // Запись уже есть, ниже вернётся она.
+        }
+        return lessonByKey(key).orElseThrow();
+    }
+
+    void deleteLesson(Long id) {
+        jdbc.update("delete from tutor_lessons where id = ?", id);
+    }
+
+    private static AiLesson lesson(ResultSet row, int index) throws SQLException {
+        return new AiLesson(row.getLong("id"), row.getString("title"), row.getObject("grade_no", Integer.class),
+                row.getString("language"), row.getString("content"), row.getObject("created_at", OffsetDateTime.class));
     }
 
     @Transactional

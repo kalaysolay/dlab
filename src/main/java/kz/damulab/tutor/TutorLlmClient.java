@@ -38,7 +38,9 @@ class TutorLlmClient {
 
     private static final Logger log = LoggerFactory.getLogger(TutorLlmClient.class);
     /** Запас включает скрытые рассуждения модели: сами ответы короткие. */
-    private static final int MAX_OUTPUT_TOKENS = 6000;
+    static final int SHORT_ANSWER_TOKENS = 6000;
+    /** Урок в несколько раз длиннее реплики репетитора. */
+    static final int LESSON_TOKENS = 12000;
 
     private final AiRuntimeSettingsService settings;
     private final AiProviderProperties providers;
@@ -51,7 +53,7 @@ class TutorLlmClient {
         this.providers = providers;
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
-        factory.setReadTimeout(Duration.ofSeconds(90));
+        factory.setReadTimeout(Duration.ofSeconds(180));
         this.http = RestClient.builder().requestFactory(factory).build();
     }
 
@@ -70,8 +72,10 @@ class TutorLlmClient {
     /**
      * @param history      реплики по порядку, последняя — новый вопрос ученика
      * @param photoDataUrl снимок к последней реплике или {@code null}; прошлые снимки повторно не отправляются
+     * @param maxTokens    предел ответа вместе со скрытыми рассуждениями модели
      */
-    String reply(AiRuntimeSelection route, String system, List<TutorMessage> history, String photoDataUrl) {
+    String reply(AiRuntimeSelection route, String system, List<TutorMessage> history, String photoDataUrl,
+                 int maxTokens) {
         if (route.provider() == AiProviderCode.STUB) {
             return stub(history, photoDataUrl != null);
         }
@@ -89,11 +93,11 @@ class TutorLlmClient {
         body.put("messages", messages);
         if (route.provider() == AiProviderCode.OPENAI) {
             body.put("store", false);
-            body.put("max_completion_tokens", MAX_OUTPUT_TOKENS);
+            body.put("max_completion_tokens", maxTokens);
         } else {
             // Рассуждение оставлено включённым: ошибка в вычислениях здесь хуже нескольких секунд ожидания.
             body.put("thinking", Map.of("type", "enabled"));
-            body.put("max_tokens", MAX_OUTPUT_TOKENS);
+            body.put("max_tokens", maxTokens);
         }
         return send(route, body);
     }

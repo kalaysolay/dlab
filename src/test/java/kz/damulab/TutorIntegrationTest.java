@@ -64,6 +64,8 @@ class TutorIntegrationTest {
     private static HttpServer server;
     private static volatile int providerStatus = 200;
     private static volatile String finishReason = "stop";
+    /** Непустое значение заменяет обычную реплику: так проверяется ответ с уроком. */
+    private static volatile String lessonAnswer;
 
     @Autowired
     private MockMvc mockMvc;
@@ -81,7 +83,8 @@ class TutorIntegrationTest {
             REQUESTS.add(JSON.readTree(exchange.getRequestBody()));
             byte[] body = JSON.writeValueAsBytes(Map.of("choices", List.of(Map.of(
                     "finish_reason", finishReason,
-                    "message", Map.of("content", "Шаг " + REQUESTS.size() + ": $x + 1$")))));
+                    "message", Map.of("content", lessonAnswer != null ? lessonAnswer
+                            : "Шаг " + REQUESTS.size() + ": $x + 1$")))));
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(providerStatus, body.length);
             exchange.getResponseBody().write(body);
@@ -106,6 +109,7 @@ class TutorIntegrationTest {
         REQUESTS.clear();
         providerStatus = 200;
         finishReason = "stop";
+        lessonAnswer = null;
         properties.setEnabled(true);
         properties.setPhotoEnabled(true);
         properties.setStudentDailyRequests(60);
@@ -114,6 +118,7 @@ class TutorIntegrationTest {
         jdbc.update("delete from tutor_sessions");
         jdbc.update("delete from tutor_daily_usage");
         jdbc.update("delete from tutor_hint_cache");
+        jdbc.update("delete from tutor_lessons");
         route(AiProviderCode.DEEPSEEK, "deepseek-flash");
     }
 
@@ -254,11 +259,59 @@ class TutorIntegrationTest {
     }
 
     @Test
+    void emptySearchCreatesLessonOnceForEveryoneAndAdminCanDeleteIt() throws Exception {
+        search("как решать квадратные неравенства").andExpect(content().string(containsString("tutor-new-lesson")));
+        lessonAnswer = "# Квадратные неравенства\n\n### Главная идея\nСмотрим на знак $x^2 - 4$.";
+        lesson("как решать квадратные неравенства").andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Квадратные неравенства"));
+        lesson("квадратное неравенство").andExpect(status().isOk());
+        assertThat(REQUESTS).hasSize(1);
+        assertThat(jdbc.queryForObject("select count(*) from tutor_lessons", Integer.class)).isEqualTo(1);
+
+        Long id = jdbc.queryForObject("select id from tutor_lessons", Long.class);
+        search("квадратные неравенства").andExpect(content().string(containsString("/student/ai-lessons/" + id)))
+                .andExpect(content().string(not(containsString("tutor-new-lesson"))));
+        // Похожая, но другая тема не должна прятаться за уже написанным уроком.
+        search("квадратные уравнения").andExpect(content().string(containsString("tutor-new-lesson")));
+        mockMvc.perform(get("/student/ai-lessons/{id}", id).with(user(STUDENT).roles("STUDENT")))
+                .andExpect(content().string(containsString("Смотрим на знак $x^2 - 4$.")))
+                .andExpect(content().string(not(containsString("# Квадратные"))));
+
+        mockMvc.perform(get("/admin/ai-lessons").with(user(STUDENT).roles("STUDENT")))
+                .andExpect(redirectedUrl("/access-denied"));
+        mockMvc.perform(get("/admin/ai-lessons").with(user("admin@damulab.kz").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Квадратные неравенства")));
+        mockMvc.perform(post("/admin/ai-lessons/{id}/delete", id).with(user("admin@damulab.kz").roles("ADMIN"))
+                .with(csrf())).andExpect(redirectedUrl("/admin/ai-lessons"));
+        mockMvc.perform(get("/student/ai-lessons/{id}", id).with(user(STUDENT).roles("STUDENT")))
+                .andExpect(redirectedUrl("/student/search"));
+    }
+
+    @Test
+    void nonStudyQueryDoesNotBecomeLesson() throws Exception {
+        lessonAnswer = "NOT_A_LESSON";
+        lesson("скачать игру").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error").value("tutor_not_a_lesson"));
+        lesson("не хочу жить").andExpect(status().isUnprocessableEntity());
+        assertThat(REQUESTS).hasSize(1);
+        assertThat(jdbc.queryForObject("select count(*) from tutor_lessons", Integer.class)).isZero();
+    }
+
+    @Test
+    void tutorPageOffersCameraAndGallerySeparately() throws Exception {
+        mockMvc.perform(get("/student/tutor").with(user(STUDENT).roles("STUDENT")))
+                .andExpect(content().string(containsString("capture=\"environment\"")))
+                .andExpect(content().string(containsString("id=\"tutor-photo\"")));
+    }
+
+    @Test
     void disabledTutorKeepsLessonSearch() throws Exception {
         properties.setEnabled(false);
         mockMvc.perform(get("/student/tutor").with(user(STUDENT).roles("STUDENT"))).andExpect(redirectedUrl("/student"));
         ask(null, "Вопрос", null).andExpect(status().isNotFound());
         hint("дроби").andExpect(status().isNotFound());
+        lesson("дроби").andExpect(status().isNotFound());
+        search("дроби").andExpect(content().string(not(containsString("tutor-new-lesson"))));
         mockMvc.perform(get("/student/search").param("q", "дроби").with(user(STUDENT).roles("STUDENT")))
                 .andExpect(status().isOk()).andExpect(content().string(not(containsString("tutor-hint"))));
         mockMvc.perform(get("/student").with(user(STUDENT).roles("STUDENT")))
@@ -282,6 +335,16 @@ class TutorIntegrationTest {
 
     private ResultActions ask(String session, String text, byte[] photo) throws Exception {
         return mockMvc.perform(request(session, text, photo).with(user(STUDENT).roles("STUDENT")).with(csrf()));
+    }
+
+    private ResultActions search(String query) throws Exception {
+        return mockMvc.perform(get("/student/search").param("q", query).with(user(STUDENT).roles("STUDENT")))
+                .andExpect(status().isOk());
+    }
+
+    private ResultActions lesson(String query) throws Exception {
+        return mockMvc.perform(post("/api/student/tutor/lessons").param("query", query)
+                .with(user(STUDENT).roles("STUDENT")).with(csrf()));
     }
 
     private ResultActions hint(String query) throws Exception {

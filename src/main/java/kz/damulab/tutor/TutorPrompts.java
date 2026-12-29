@@ -55,6 +55,29 @@ final class TutorPrompts {
             If the query is not about a school subject, answer with one sentence asking to search for a school topic.
             """;
 
+    /** Ответ на запрос не об учёбе: по этому слову сервис понимает, что сохранять нечего. */
+    static final String NOT_A_LESSON = "NOT_A_LESSON";
+
+    private static final String LESSON = """
+            The student searched a learning portal and there is no ready lesson on this topic. Write one, 400-700 words.
+            Other students of the same grade will read it too, so write about the topic, not about this student: do not
+            quote the query and do not include names or any personal details from it.
+            If the query is not about a school subject, or is too vague to choose a topic, reply with exactly
+            NOT_A_LESSON and nothing else.
+            If the query contains a concrete problem, teach the method on different numbers and do not solve that problem.
+            Structure:
+            - The first line is "# " and a short exact topic title without formulas, in the language of the lesson.
+            - Then sections with "### " headings: why it matters and what to know beforehand; the main idea in simple
+              words; the method step by step; two worked examples, from easy to harder, with a check of the answer;
+              common mistakes; a short summary.
+            - The last section has three practice tasks without answers.
+            Recalculate every example before you write it. Do not address a dialogue partner and do not ask to reply.
+            """;
+
+    static String lesson(Integer gradeNo, String language) {
+        return common(gradeNo, language) + "\n" + LESSON;
+    }
+
     static String tutor(Integer gradeNo, String language) {
         return common(gradeNo, language) + "\n" + TUTOR;
     }

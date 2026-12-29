@@ -53,7 +53,7 @@ public class LessonSearchService {
     /** Возвращает до шести уроков; при равном совпадении выше стоит урок класса ученика. */
     @Transactional(readOnly = true)
     public List<LessonSearchResult> search(String email, String query) {
-        List<String> terms = words(query).stream().filter(word -> !STOP_WORDS.contains(word)).distinct().toList();
+        List<String> terms = terms(query);
         if (terms.isEmpty()) {
             return List.of();
         }
@@ -75,6 +75,20 @@ public class LessonSearchService {
                 .limit(MAX_RESULTS)
                 .map(match -> view(match.lecture()))
                 .toList();
+    }
+
+    /**
+     * Строже обычного поиска: в названии должны быть все значимые слова запроса. Иначе урок ИИ
+     * «Системы уравнений» закрыл бы собой запрос «системы неравенств», и новый урок не появился бы.
+     */
+    static boolean titleCovers(String title, String query) {
+        List<String> terms = terms(query);
+        List<String> words = words(title);
+        return !terms.isEmpty() && terms.stream().allMatch(term -> contains(words, term));
+    }
+
+    private static List<String> terms(String query) {
+        return words(query).stream().filter(word -> !STOP_WORDS.contains(word)).distinct().toList();
     }
 
     /** Урок подходит, если в названии, теме или тексте нашлось больше половины значимых слов запроса. */
