@@ -34,7 +34,9 @@ class PageSecuritySmokeTest {
                 .andExpect(content().string(Matchers.containsString("/css/home.css")))
                 .andExpect(content().string(Matchers.containsString("/js/home.js")))
                 .andExpect(content().string(Matchers.containsString("href=\"/register\"")))
-                .andExpect(content().string(Matchers.containsString("href=\"/login\"")));
+                .andExpect(content().string(Matchers.containsString("href=\"/login\"")))
+                // Шрифты кабинета на главной не используются и не должны грузиться заранее.
+                .andExpect(content().string(Matchers.not(Matchers.containsString("/fonts/nunito/"))));
     }
 
     @Test

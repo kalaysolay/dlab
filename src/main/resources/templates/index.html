@@ -6,9 +6,11 @@
     <title th:text="#{home.title}">Damulab.kz</title>
     <!-- Стоит раньше общего theme-color из pwaHead: браузер берёт первый, и панель телефона совпадает с фоном. -->
     <meta name="theme-color" content="#abefc6">
-    <th:block th:replace="~{fragments/pwa-head :: pwaHead}"></th:block>
+    <th:block th:with="ownFonts=true"><th:block th:replace="~{fragments/pwa-head :: pwaHead}"></th:block></th:block>
+    <link rel="preload" th:href="@{/fonts/geologica/Geologica-wght.woff2}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" th:href="@{/fonts/golos/GolosText-wght.woff2}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" th:href="@{/css/app.css}">
-    <link rel="stylesheet" th:href="@{/css/home.css(v=3)}">
+    <link rel="stylesheet" th:href="@{/css/home.css(v=4)}">
 </head>
 <body class="home-body">
 <div class="home">

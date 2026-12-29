@@ -28,7 +28,7 @@
     --home-coral: #ff7d6b;
     overflow: hidden;
     color: var(--home-ink);
-    font-family: "Golos Text", "Manrope", "Segoe UI", system-ui, sans-serif;
+    font-family: "Golos Text", "Segoe UI", system-ui, sans-serif;
     font-size: 1.125rem;
     font-weight: 400;
     line-height: 1.5;
@@ -48,7 +48,7 @@
 .home h3,
 .home-brand span,
 .home-code i {
-    font-family: "Geologica", "Manrope", "Segoe UI", system-ui, sans-serif;
+    font-family: "Geologica", "Segoe UI", system-ui, sans-serif;
     font-weight: 800;
     letter-spacing: -0.03em;
     text-wrap: balance;
@@ -133,7 +133,7 @@
     border-radius: 14px;
     background: var(--home-ink);
     color: #ffffff;
-    font: 700 1.125rem "Golos Text", "Manrope", "Segoe UI", system-ui, sans-serif;
+    font: 700 1.125rem "Golos Text", "Segoe UI", system-ui, sans-serif;
     text-decoration: none;
     cursor: pointer;
 }
