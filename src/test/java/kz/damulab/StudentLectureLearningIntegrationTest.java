@@ -105,7 +105,8 @@ class StudentLectureLearningIntegrationTest {
                 .getContentAsString();
 
         int missionPosition = dashboard.indexOf("student-home-grid-top");
-        int lessonsPosition = dashboard.indexOf("student-lessons-link");
+        // Ищем по адресу: такой же класс у карточки репетитора, которая стоит выше миссии.
+        int lessonsPosition = dashboard.indexOf("href=\"/student/lectures\"");
         int lastLessonPosition = dashboard.indexOf("student-last-card");
         assertThat(lessonsPosition).isGreaterThan(missionPosition);
         assertThat(lessonsPosition).isLessThan(lastLessonPosition);

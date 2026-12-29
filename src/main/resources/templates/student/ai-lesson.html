@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${lesson.title()}">Урок</title>
+    <th:block th:replace="~{fragments/pwa-head :: pwaHead}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/webjars/katex/dist/katex.min.css}">
+    <link rel="stylesheet" th:href="@{/css/tutor.css}">
+</head>
+<body>
+<div class="app-shell">
+    <header th:replace="~{fragments/student-header :: studentHeader}"></header>
+    <main class="page tutor-page">
+        <a class="tutor-back" th:href="@{/student/search}" th:text="#{tutor.lesson.back}">← К поиску</a>
+        <article class="panel tutor-lesson" th:lang="${lesson.language()}">
+            <span class="tutor-badge" th:text="#{tutor.lesson.badge}">Написал ИИ</span>
+            <h1 class="page-title" th:text="${lesson.title()}">Тема урока</h1>
+            <p class="tutor-note" th:text="#{tutor.lesson.note}">Этот урок написал ИИ, учитель его ещё не проверял.</p>
+            <div class="tutor-text" data-tutor-markdown="true" th:text="${lesson.content()}">Текст урока</div>
+        </article>
+        <a class="button primary" th:href="@{/student/tutor(q=${lesson.title()})}" th:text="#{tutor.lesson.ask}">Спросить репетитора</a>
+    </main>
+</div>
+<script th:src="@{/webjars/marked/lib/marked.umd.js}" defer></script>
+<script th:src="@{/webjars/dompurify/dist/purify.min.js}" defer></script>
+<script th:src="@{/webjars/katex/dist/katex.min.js}" defer></script>
+<script th:src="@{/js/tutor-markdown.js}" defer></script>
+</body>
+</html>

@@ -2,11 +2,13 @@ package kz.damulab.tutor;
 
 import java.security.Principal;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /** Страницы репетитора и поиска. */
@@ -52,12 +54,27 @@ public class TutorPageController {
         return "student/tutor";
     }
 
-    /** Уроки ищутся на сервере сразу, ИИ-подсказку страница догружает сама. */
+    /** Урок, написанный ИИ по запросу. Он общий для всех учеников и не содержит данных автора запроса. */
+    @GetMapping("/student/ai-lessons/{id}")
+    String lesson(@PathVariable Long id, Model model) {
+        return tutor.lesson(id).map(lesson -> {
+            model.addAttribute("lesson", lesson);
+            return "student/ai-lesson";
+        }).orElse("redirect:/student/search");
+    }
+
+    /**
+     * Уроки ищутся на сервере сразу: сначала проверенные, затем ранее написанные ИИ.
+     * Подсказку и недостающий урок страница догружает сама.
+     */
     @GetMapping("/student/search")
-    String search(Principal principal, @RequestParam(defaultValue = "") String q, Model model) {
+    String search(Principal principal, @RequestParam(defaultValue = "") String q, Locale locale, Model model) {
         String query = limit(q.trim(), TutorService.MAX_QUERY);
         model.addAttribute("query", query);
-        model.addAttribute("results", query.isEmpty() ? List.of() : lessons.search(principal.getName(), query));
+        List<LessonSearchResult> results = query.isEmpty() ? List.of() : lessons.search(principal.getName(), query);
+        model.addAttribute("results", results);
+        model.addAttribute("aiLessons", query.isEmpty() || !results.isEmpty() ? List.of()
+                : tutor.findLessons(principal.getName(), query, locale.getLanguage()));
         model.addAttribute("tutorAvailable", tutor.isEnabled());
         return "student/search";
     }

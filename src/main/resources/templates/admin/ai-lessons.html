@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Уроки от ИИ</title>
+    <th:block th:replace="~{fragments/pwa-head :: pwaHead}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/webjars/katex/dist/katex.min.css}">
+    <link rel="stylesheet" th:href="@{/css/tutor.css}">
+</head>
+<body>
+<div class="app-shell admin-shell">
+    <main class="page admin-layout">
+        <aside th:replace="~{fragments/admin-sidebar :: adminSidebar}"></aside>
+        <section class="panel">
+            <header class="page-head">
+                <div>
+                    <h1 class="page-title">Уроки от ИИ</h1>
+                    <p class="lede">Написаны по запросам учеников, для которых не нашлось лекции. Ученики видят их сразу, с пометкой «Написал ИИ».</p>
+                </div>
+            </header>
+            <div th:replace="~{fragments/alerts :: alerts}"></div>
+            <p class="muted-line" th:if="${#lists.isEmpty(lessons)}">Пока ни одного урока.</p>
+            <section class="subpanel" th:each="lesson : ${lessons}">
+                <details>
+                    <summary>
+                        <strong th:text="${lesson.title()}">Тема</strong>
+                        <small class="muted-line" th:text="${(lesson.gradeNo() == null ? 'класс не указан' : lesson.gradeNo() + ' класс') + ' · ' + (lesson.language() == 'kk' ? 'қазақша' : 'русский') + ' · ' + #temporals.format(lesson.createdAt(), 'dd.MM.yyyy')}">5 класс</small>
+                    </summary>
+                    <div class="tutor-text" data-tutor-markdown="true" th:text="${lesson.content()}">Текст урока</div>
+                    <form method="post" th:action="@{/admin/ai-lessons/{id}/delete(id=${lesson.id()})}">
+                        <button class="button danger" type="submit">Удалить урок</button>
+                    </form>
+                </details>
+            </section>
+        </section>
+    </main>
+</div>
+<script th:src="@{/webjars/marked/lib/marked.umd.js}" defer></script>
+<script th:src="@{/webjars/dompurify/dist/purify.min.js}" defer></script>
+<script th:src="@{/webjars/katex/dist/katex.min.js}" defer></script>
+<script th:src="@{/js/tutor-markdown.js}" defer></script>
+</body>
+</html>

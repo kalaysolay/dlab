@@ -51,6 +51,13 @@ public class TutorApiController {
         return Map.of("text", service.hint(principal.getName(), query, locale.getLanguage()));
     }
 
+    /** Пишет урок для пустого поиска; страница открывает его по идентификатору. */
+    @PostMapping("/lessons")
+    Map<String, Object> lesson(Principal principal, @RequestParam String query, Locale locale) {
+        AiLesson lesson = service.createLesson(principal.getName(), query, locale.getLanguage());
+        return Map.of("id", lesson.id(), "title", lesson.title());
+    }
+
     private static byte[] bytes(MultipartFile photo) {
         if (photo == null || photo.isEmpty()) {
             return null;

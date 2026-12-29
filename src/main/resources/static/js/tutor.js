@@ -11,7 +11,7 @@
     const input = document.getElementById("tutor-input");
     const send = document.getElementById("tutor-send");
     const errorBox = document.getElementById("tutor-error");
-    const photoInput = document.getElementById("tutor-photo");
+    const photoInputs = [...document.querySelectorAll("[data-tutor-photo]")];
     const preview = document.getElementById("tutor-preview");
     const previewImage = document.getElementById("tutor-preview-image");
     const removePhoto = document.getElementById("tutor-photo-remove");
@@ -39,7 +39,7 @@
     const setBusy = (value) => {
         busy = value;
         thinking.hidden = !value;
-        [send, input, photoInput, removePhoto, deleteButton, ...quick.querySelectorAll("button")]
+        [send, input, ...photoInputs, removePhoto, deleteButton, ...quick.querySelectorAll("button")]
             .forEach((control) => control && (control.disabled = value));
     };
 
@@ -49,7 +49,8 @@
         preview.hidden = !blob;
         if (blob) previewImage.src = URL.createObjectURL(blob);
         else previewImage.removeAttribute("src");
-        if (photoInput) photoInput.value = "";
+        // Пустое значение позволяет выбрать тот же файл ещё раз.
+        photoInputs.forEach((control) => control.value = "");
     };
 
     // Телефон снимает 5–12 МБ. Уменьшаем до читаемого размера прямо здесь:
@@ -122,8 +123,6 @@
         }
     };
 
-    document.querySelectorAll("[data-tutor-markdown]").forEach((node) => render(node, node.textContent));
-
     form.addEventListener("submit", (event) => {
         event.preventDefault();
         ask(input.value.trim());
@@ -139,8 +138,8 @@
         const button = event.target.closest("button");
         if (button) ask(button.textContent.trim());
     });
-    photoInput?.addEventListener("change", async () => {
-        const file = photoInput.files[0];
+    photoInputs.forEach((control) => control.addEventListener("change", async () => {
+        const file = control.files[0];
         if (!file) return;
         showError(null);
         try {
@@ -149,7 +148,7 @@
             setPhoto(null);
             showError("errorPhoto");
         }
-    });
+    }));
     removePhoto.addEventListener("click", () => setPhoto(null));
 
     // Второе нажатие вместо системного окна: случайный тап не удаляет разбор.

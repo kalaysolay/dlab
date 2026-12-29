@@ -27,6 +27,18 @@
             <button class="button primary" type="submit" th:text="#{tutor.search.action}">Найти</button>
         </form>
 
+        <!-- Вход к репетитору стоит рядом с поиском: на телефоне ниже его не находили. -->
+        <a th:if="${tutorAvailable}" class="student-lessons-link" th:href="@{/student/tutor}">
+            <span class="student-lessons-link-icon" aria-hidden="true">
+                <svg class="lucide-icon"><use th:href="@{/icons/lucide-sprite.svg#brain}"></use></svg>
+            </span>
+            <span class="student-lessons-link-copy">
+                <strong th:text="#{tutor.title}">ИИ-репетитор</strong>
+                <small th:text="#{tutor.entry}">Сфотографируй задачу и реши её по шагам.</small>
+            </span>
+            <span class="chev" aria-hidden="true">›</span>
+        </a>
+
         <section class="student-home-grid student-home-grid-top">
             <article class="panel mission-panel student-mission-card">
                 <div class="card-title-row">
@@ -65,17 +77,6 @@
             <span class="student-lessons-link-copy">
                 <strong th:text="#{student.dashboard.lessons.title}">Уроки</strong>
                 <small th:text="#{student.dashboard.lessons.body}">Читайте материалы и закрепляйте знания.</small>
-            </span>
-            <span class="chev" aria-hidden="true">›</span>
-        </a>
-
-        <a th:if="${tutorAvailable}" class="student-lessons-link" th:href="@{/student/tutor}">
-            <span class="student-lessons-link-icon" aria-hidden="true">
-                <svg class="lucide-icon"><use th:href="@{/icons/lucide-sprite.svg#brain}"></use></svg>
-            </span>
-            <span class="student-lessons-link-copy">
-                <strong th:text="#{tutor.title}">ИИ-репетитор</strong>
-                <small th:text="#{tutor.entry}">Сфотографируй задачу и реши её по шагам.</small>
             </span>
             <span class="chev" aria-hidden="true">›</span>
         </a>

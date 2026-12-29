@@ -62,11 +62,18 @@
                           th:placeholder="#{tutor.input.placeholder}" th:attr="aria-label=#{tutor.input.label}"></textarea>
                 <p class="tutor-error" id="tutor-error" role="alert" hidden></p>
                 <div class="tutor-actions">
-                    <!-- Без capture телефон предлагает и камеру, и галерею. -->
-                    <label class="button tutor-photo-button" th:if="${photoEnabled}">
-                        <input type="file" id="tutor-photo" accept="image/*">
-                        <span th:text="'📷 ' + #{tutor.photo.add}">Добавить фото</span>
-                    </label>
+                    <!-- Новый Android для image/* открывает только галерею, поэтому камера — отдельное поле с capture.
+                         На компьютере capture ничего не меняет, и tutor.css прячет эту кнопку. -->
+                    <div class="tutor-photo-actions" th:if="${photoEnabled}">
+                        <label class="button tutor-photo-button tutor-camera-button">
+                            <input type="file" accept="image/*" capture="environment" data-tutor-photo>
+                            <span th:text="'📷 ' + #{tutor.photo.camera}">Сфотографировать</span>
+                        </label>
+                        <label class="button tutor-photo-button">
+                            <input type="file" id="tutor-photo" accept="image/*" data-tutor-photo>
+                            <span th:text="'🖼 ' + #{tutor.photo.add}">Выбрать фото</span>
+                        </label>
+                    </div>
                     <button class="button primary" id="tutor-send" type="submit" th:text="#{tutor.send}">Отправить</button>
                 </div>
             </form>

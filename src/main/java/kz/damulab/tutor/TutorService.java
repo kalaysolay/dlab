@@ -12,7 +12,9 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -43,6 +45,8 @@ public class TutorService {
                     + "|^\\s*меня (?:дома |в школе )?(?:бьют|избивают)[.!?\\s]*$"
                     + "|^\\s*(?:менің )?(?:өлгім келеді|өмір сүргім келмейді)[.!?\\s]*$"
                     + "|^\\s*мені (?:үйде |мектепте )?ұрады[.!?\\s]*$");
+
+    private static final Pattern LESSON_TITLE = Pattern.compile("^\\s*#\\s+(.+)");
 
     private final TutorProperties properties;
     private final TutorStore store;
@@ -134,7 +138,8 @@ public class TutorService {
             AiRuntimeSelection route = llm.route();
             reserve(student, photo == null ? 0 : 1);
             history.add(question);
-            answer = llm.reply(route, TutorPrompts.tutor(student.getGradeNo(), language), trim(history), photoDataUrl);
+            answer = llm.reply(route, TutorPrompts.tutor(student.getGradeNo(), language), trim(history), photoDataUrl,
+                    TutorLlmClient.SHORT_ANSWER_TOKENS);
         }
         store.saveExchange(student.getId(), id, sessionId == null ? newTitle : null, question, answer);
         return new TutorReply(id, answer);
@@ -144,24 +149,96 @@ public class TutorService {
     public String hint(String email, String rawQuery, String language) {
         requireEnabled();
         StudentProfile student = student(email);
-        String query = rawQuery == null ? "" : rawQuery.trim().replaceAll("\\s+", " ");
-        if (query.isEmpty() || query.length() > MAX_QUERY) {
-            throw new TutorException(HttpStatus.BAD_REQUEST, "tutor_text_invalid");
-        }
+        String query = query(rawQuery);
         if (DISTRESS.matcher(query).matches()) {
             return distressAnswer("kk".equals(language));
         }
         AiRuntimeSelection route = llm.route();
         // Модель входит в ключ: после смены модели или заглушки старые подсказки не показываются.
-        String key = sha256(String.join("\n", route.provider().name(), route.model(), language,
-                String.valueOf(student.getGradeNo()), query.toLowerCase(Locale.ROOT)));
+        String key = key(route, student, language, query);
         return store.cachedHint(key).orElseGet(() -> {
             reserve(student, 0);
             String hint = llm.reply(route, TutorPrompts.hint(student.getGradeNo(), language),
-                    List.of(new TutorMessage(true, query, false)), null);
+                    List.of(new TutorMessage(true, query, false)), null, TutorLlmClient.SHORT_ANSWER_TOKENS);
             store.cacheHint(key, hint);
             return hint;
         });
+    }
+
+    /** Подходящие ранее написанные уроки ИИ для класса и языка ученика. */
+    public List<AiLesson> findLessons(String email, String query, String language) {
+        if (!properties.isEnabled()) {
+            return List.of();
+        }
+        return store.lessons(student(email).getGradeNo(), lessonLanguage(language)).stream()
+                .filter(lesson -> LessonSearchService.titleCovers(lesson.title(), query)).limit(3).toList();
+    }
+
+    public Optional<AiLesson> lesson(Long id) {
+        return properties.isEnabled() ? store.lesson(id) : Optional.empty();
+    }
+
+    /**
+     * Пишет урок, когда поиск ничего не нашёл, и сохраняет его для всех учеников того же класса и языка:
+     * следующий такой запрос уже не платный. Урок не проверен методистом, поэтому хранится отдельно
+     * от лекций, помечен на странице и может быть удалён администратором.
+     */
+    public AiLesson createLesson(String email, String rawQuery, String rawLanguage) {
+        requireEnabled();
+        StudentProfile student = student(email);
+        String query = query(rawQuery);
+        String language = lessonLanguage(rawLanguage);
+        if (DISTRESS.matcher(query).matches()) {
+            // Поддержку показывает подсказка рядом; учебного урока здесь быть не должно.
+            throw notALesson();
+        }
+        List<AiLesson> existing = findLessons(email, query, language);
+        if (!existing.isEmpty()) {
+            return existing.get(0);
+        }
+        AiRuntimeSelection route = llm.route();
+        String key = key(route, student, language, query);
+        return store.lessonByKey(key).orElseGet(() -> {
+            reserve(student, 0);
+            String text = llm.reply(route, TutorPrompts.lesson(student.getGradeNo(), language),
+                    List.of(new TutorMessage(true, query, false)), null, TutorLlmClient.LESSON_TOKENS);
+            Matcher title = LESSON_TITLE.matcher(text);
+            // Без заголовка это отказ (NOT_A_LESSON) или ответ не по форме: ни то ни другое показывать нельзя.
+            if (text.contains(TutorPrompts.NOT_A_LESSON) || !title.find()) {
+                throw notALesson();
+            }
+            return store.saveLesson(key, student.getGradeNo(), language, title(title.group(1).trim()),
+                    text.substring(title.end()).trim());
+        });
+    }
+
+    public List<AiLesson> latestLessons() {
+        return store.latestLessons();
+    }
+
+    public void deleteLesson(Long id) {
+        store.deleteLesson(id);
+    }
+
+    private static TutorException notALesson() {
+        return new TutorException(HttpStatus.UNPROCESSABLE_ENTITY, "tutor_not_a_lesson");
+    }
+
+    private static String lessonLanguage(String language) {
+        return "kk".equals(language) ? "kk" : "ru";
+    }
+
+    private static String query(String raw) {
+        String query = raw == null ? "" : raw.trim().replaceAll("\\s+", " ");
+        if (query.isEmpty() || query.length() > MAX_QUERY) {
+            throw new TutorException(HttpStatus.BAD_REQUEST, "tutor_text_invalid");
+        }
+        return query;
+    }
+
+    private static String key(AiRuntimeSelection route, StudentProfile student, String language, String query) {
+        return sha256(String.join("\n", route.provider().name(), route.model(), language,
+                String.valueOf(student.getGradeNo()), query.toLowerCase(Locale.ROOT)));
     }
 
     /** Старые разборы удаляются сами: переписка ребёнка не должна копиться бессрочно. */

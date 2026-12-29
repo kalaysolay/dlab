@@ -22,6 +22,7 @@
         <a th:classappend="${activeAdminNav == 'question-health'} ? 'active'" th:href="@{/admin/questions/health}" th:text="#{admin.nav.questionHealth}">Качество вопросов</a>
         <a th:classappend="${activeAdminNav == 'question-import'} ? 'active'" th:href="@{/admin/questions/import}" th:text="#{admin.nav.questionImport}">Импорт вопросов</a>
         <a th:classappend="${activeAdminNav == 'lectures'} ? 'active'" th:href="@{/admin/lectures}" th:text="#{admin.nav.lectures}">Лекции</a>
+        <a th:classappend="${activeAdminNav == 'ai-lessons'} ? 'active'" th:href="@{/admin/ai-lessons}">Уроки от ИИ</a>
         <a th:classappend="${activeAdminNav == 'push'} ? 'active'" th:href="@{/admin/push-notifications}" th:text="#{admin.nav.push}">Push</a>
         <a th:classappend="${activeAdminNav == 'push-campaigns'} ? 'active'" th:href="@{/admin/push-campaigns}">Push-кампании</a>
         <section class="admin-nav-group" aria-labelledby="admin-quiz-nav-title">
