@@ -10,7 +10,7 @@
     <link rel="preload" th:href="@{/fonts/geologica/Geologica-wght.woff2}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" th:href="@{/fonts/golos/GolosText-wght.woff2}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" th:href="@{/css/app.css}">
-    <link rel="stylesheet" th:href="@{/css/home.css(v=4)}">
+    <link rel="stylesheet" th:href="@{/css/home.css(v=5)}">
 </head>
 <body class="home-body">
 <div class="home">
@@ -64,22 +64,56 @@
             </div>
         </section>
 
-        <!-- Демонстрация для ребёнка: считается в браузере, на сервер ничего не уходит. Тексты берёт home.js из data-атрибутов. -->
+        <!--
+          Демонстрация для ребёнка: одно из четырёх заданий, случайное при каждом открытии.
+          Считается в браузере, на сервер ничего не уходит. Тексты берёт home.js из data-атрибутов.
+        -->
         <section class="home-try" aria-labelledby="home-try-title" data-home-try
-                 th:data-title="#{home.try.title}" th:data-check="#{home.try.check}" th:data-retry="#{home.try.retry}"
-                 th:data-next="#{home.try.next}" th:data-correct="#{home.try.correct}" th:data-left="#{home.try.left}"
-                 th:data-right="#{home.try.right}" th:data-why1="#{home.try.why1}" th:data-why2="#{home.try.why2}" th:data-why3="#{home.try.why3}">
+                 th:data-check="#{home.try.check}" th:data-retry="#{home.try.retry}" th:data-next="#{home.try.next}" th:data-correct="#{home.try.correct}">
             <div class="home-wrap">
-                <h2 id="home-try-title" data-try-title th:text="${#strings.replace(#messages.msg('home.try.title'), '{n}', '0,35')}">А теперь ты. Где тут 0,35?</h2>
-                <p th:text="#{home.try.hint}">Передвинь точку на прямой и проверь себя.</p>
-                <div class="home-line">
-                    <div class="home-line-target" data-try-target hidden><span></span></div>
-                    <input type="range" min="0" max="1" step="0.01" value="0.6" autocomplete="off" data-try-input
-                           th:aria-label="#{home.try.aria}" aria-label="Точка на прямой от 0 до 1">
+                <h2 id="home-try-title" data-try-title th:text="${#strings.replace(#messages.msg('home.try.line.title'), '{n}', '0,35')}">А теперь ты. Где тут 0,35?</h2>
+                <p data-try-hint th:text="#{home.try.line.hint}">Поставь точку на нужное деление и проверь себя.</p>
+
+                <div class="home-try-panel" data-try-panel="line"
+                     th:data-title="#{home.try.line.title}" th:data-hint="#{home.try.line.hint}" th:data-left="#{home.try.line.left}" th:data-right="#{home.try.line.right}"
+                     th:data-why1="#{home.try.line.why1}" th:data-why2="#{home.try.line.why2}" th:data-why3="#{home.try.line.why3}">
+                    <div class="home-line">
+                        <div class="home-line-target" data-try-target hidden><span></span></div>
+                        <!-- 21 деление: от 0 до 1 через 0,05. Подписаны десятые. -->
+                        <div class="home-line-ticks" aria-hidden="true" data-try-ticks><i th:each="tick : ${#numbers.sequence(0, 20)}"></i></div>
+                        <input type="range" min="0" max="1" step="0.05" value="0.6" autocomplete="off" data-try-input
+                               th:aria-label="#{home.try.line.aria}" aria-label="Точка на прямой от 0 до 1">
+                    </div>
+                    <div class="home-line-marks" aria-hidden="true"><span th:each="tenth : ${#numbers.sequence(0, 10)}" th:text="${tenth == 0 ? '0' : (tenth == 10 ? '1' : '0,' + tenth)}">0</span></div>
                 </div>
-                <div class="home-line-marks" aria-hidden="true"><span>0</span><span>0,5</span><span>1</span></div>
+
+                <div class="home-try-panel" data-try-panel="times" hidden
+                     th:data-title="#{home.try.times.title}" th:data-hint="#{home.try.times.hint}" th:data-empty="#{home.try.times.empty}" th:data-wrong="#{home.try.times.wrong}" th:data-why="#{home.try.times.why}">
+                    <label class="home-times"><span data-try-expression></span>
+                        <input type="text" inputmode="numeric" maxlength="4" autocomplete="off" data-try-answer th:aria-label="#{home.try.times.aria}" aria-label="Ответ">
+                    </label>
+                </div>
+
+                <div class="home-try-panel" data-try-panel="endings" hidden
+                     th:data-title="#{home.try.endings.title}" th:data-hint="#{home.try.endings.hint}" th:data-gap="#{home.try.endings.gap}" th:data-empty="#{home.try.endings.empty}" th:data-wrong="#{home.try.endings.wrong}"
+                     th:data-translation1="#{home.try.endings.translation1}" th:data-translation2="#{home.try.endings.translation2}" th:data-translation3="#{home.try.endings.translation3}"
+                     th:data-why1="#{home.try.endings.why1}" th:data-why2="#{home.try.endings.why2}" th:data-why3="#{home.try.endings.why3}">
+                    <p class="home-sentence" lang="kk" data-try-sentence></p>
+                    <p data-try-translation></p>
+                    <div class="home-choices" lang="kk" data-try-bank></div>
+                </div>
+
+                <div class="home-try-panel" data-try-panel="date" hidden
+                     th:data-hint="#{home.try.date.hint}" th:data-empty="#{home.try.date.empty}" th:data-wrong="#{home.try.date.wrong}" th:data-title1="#{home.try.date.title1}" th:data-title2="#{home.try.date.title2}" th:data-title3="#{home.try.date.title3}"
+                     th:data-fact1="#{home.try.date.fact1}" th:data-fact2="#{home.try.date.fact2}" th:data-fact3="#{home.try.date.fact3}" th:data-fact4="#{home.try.date.fact4}">
+                    <div class="home-choices" data-try-dates>
+                        <button type="button" aria-pressed="false" th:each="day : ${#numbers.sequence(1, 4)}" th:text="${#messages.msg('home.try.date.day' + day)}">16 декабря 1991</button>
+                    </div>
+                </div>
+
                 <div class="home-try-result">
                     <button type="button" data-try-button th:text="#{home.try.check}">Проверить</button>
+                    <button type="button" class="home-try-skip" data-try-skip th:text="#{home.try.skip}">Другое задание</button>
                     <p role="status"><strong data-try-verdict></strong> <span data-try-why></span></p>
                 </div>
             </div>
@@ -135,6 +169,6 @@
     <footer class="home-footer home-wrap">© 2026 Damulab.kz</footer>
 </div>
 <script th:src="@{/js/pwa.js}" defer></script>
-<script th:src="@{/js/home.js(v=3)}" defer></script>
+<script th:src="@{/js/home.js(v=4)}" defer></script>
 </body>
 </html>

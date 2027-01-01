@@ -286,7 +286,7 @@
 .home-line {
     position: relative;
     height: 64px;
-    margin-top: 76px;
+    margin-top: 52px;
 }
 
 .home-line input {
@@ -368,16 +368,162 @@
     transform: translateX(-50%);
 }
 
+/* Деления и подписи стоят в тех же пределах, что и центр ползунка: по 22px от краёв. */
+.home-line-ticks,
 .home-line-marks {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    padding-inline: 16px;
-    font-size: 1.25rem;
+    display: flex;
+    justify-content: space-between;
+    padding-inline: 22px;
+}
+
+/* Деления идут от прямой вниз и выглядывают из-под точки, нужное видно и под пальцем. */
+.home-line-ticks {
+    position: absolute;
+    inset: 32px 0 auto;
+}
+
+/* Нулевая ширина, чтобы промежутки были равными; сам штрих рисуется по центру. */
+.home-line-ticks i {
+    position: relative;
+    width: 0;
+    height: 32px;
+}
+
+.home-line-ticks i:nth-child(odd) {
+    height: 42px;
+}
+
+.home-line-ticks i::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 -1px;
+    width: 2px;
+    background: #ffffff;
+}
+
+.home-line-ticks i.is-active {
+    height: 42px;
+}
+
+.home-line-ticks i.is-active::before {
+    left: -2px;
+    width: 4px;
+    background: var(--home-coral);
+}
+
+.home-line-marks {
+    margin-top: 14px;
+    font-size: clamp(0.8125rem, 2.6vw, 1.25rem);
     font-weight: 700;
 }
 
-.home-line-marks span:last-child {
-    text-align: right;
+.home-line-marks span {
+    display: flex;
+    justify-content: center;
+    width: 0;
+    white-space: nowrap;
+}
+
+/* Задания разной высоты не должны сдвигать страницу при смене. */
+.home-try-panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 16px;
+    box-sizing: border-box;
+    min-height: 220px;
+    padding-top: 24px;
+}
+
+.home-try [hidden] {
+    display: none;
+}
+
+.home-times {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    font: 800 clamp(2.25rem, 6vw, 3.5rem) "Geologica", "Segoe UI", system-ui, sans-serif;
+}
+
+.home-times input {
+    box-sizing: border-box;
+    width: 4.2ch;
+    min-height: 76px;
+    padding: 4px 12px;
+    border: 0;
+    border-radius: 14px;
+    background: #ffffff;
+    color: var(--home-ink);
+    font: inherit;
+    text-align: center;
+}
+
+.home-times input:focus-visible {
+    outline: 3px solid var(--home-coral);
+    outline-offset: 3px;
+}
+
+.home .home-sentence {
+    font-size: clamp(1.5rem, 3.6vw, 2.25rem);
+    font-weight: 600;
+    line-height: 1.9;
+}
+
+.home-sentence span {
+    white-space: nowrap;
+}
+
+.home-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.home-try .home-choices button,
+.home-try .home-gap {
+    border: 2px solid var(--home-mint);
+    background: transparent;
+    color: #ffffff;
+}
+
+.home-try .home-choices button {
+    min-width: 72px;
+    min-height: 54px;
+    padding: 6px 16px;
+}
+
+.home-try .home-choices button[aria-pressed="true"] {
+    background: var(--home-mint);
+    color: var(--home-ink);
+}
+
+.home-try .home-choices button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.home-try .home-gap {
+    min-width: 72px;
+    min-height: 48px;
+    margin-left: 4px;
+    padding: 2px 10px;
+    border-style: dashed;
+    font-size: inherit;
+    line-height: 1.2;
+    vertical-align: middle;
+}
+
+.home-try .home-gap.is-filled {
+    border-style: solid;
+    background: var(--home-mint);
+    color: var(--home-ink);
+}
+
+.home-try .home-gap.is-wrong {
+    border-color: var(--home-coral);
+    background: var(--home-coral);
 }
 
 .home-try-result {
@@ -395,7 +541,16 @@
     color: var(--home-ink);
 }
 
-.home .home-try-result button:focus-visible {
+.home-try-result .home-try-skip {
+    min-width: 0;
+    padding-inline: 8px;
+    background: transparent;
+    color: #ffffff;
+    text-decoration: underline;
+    text-underline-offset: 5px;
+}
+
+.home .home-try button:focus-visible {
     outline-color: var(--home-mint);
 }
 
@@ -557,6 +712,15 @@
 }
 
 @media (max-width: 760px) {
+    /* На телефоне вывод стоит под кнопками: место под него держим сразу, чтобы страница не прыгала. */
+    .home-try-result p {
+        min-height: 4.5em;
+    }
+
+    .home-choices {
+        gap: 12px 10px;
+    }
+
     .home-kid li {
         grid-template-columns: minmax(0, 1fr);
     }

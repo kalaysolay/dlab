@@ -33,6 +33,9 @@ class PageSecuritySmokeTest {
                 .andExpect(content().string(Matchers.containsString("Узнайте, какие темы ребёнок понял")))
                 .andExpect(content().string(Matchers.containsString("/css/home.css")))
                 .andExpect(content().string(Matchers.containsString("/js/home.js")))
+                .andExpect(content().string(Matchers.containsString("data-try-panel=\"times\"")))
+                .andExpect(content().string(Matchers.containsString("data-try-panel=\"endings\"")))
+                .andExpect(content().string(Matchers.containsString("16 декабря 1991")))
                 .andExpect(content().string(Matchers.containsString("href=\"/register\"")))
                 .andExpect(content().string(Matchers.containsString("href=\"/login\"")))
                 // Шрифты кабинета на главной не используются и не должны грузиться заранее.
