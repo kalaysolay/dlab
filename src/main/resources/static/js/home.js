@@ -9,7 +9,6 @@
     const title = find("title");
     const hint = find("hint");
     const button = find("button");
-    const skip = find("skip");
     const verdict = find("verdict");
     const why = find("why");
     let state = "answering"; // answering | wrong | correct
@@ -38,7 +37,6 @@
         verdict.textContent = "";
         why.textContent = "";
         button.textContent = texts.check;
-        skip.hidden = false;
     }
 
     // Ответ изменили после проверки: старый вывод к нему уже не относится.
@@ -307,10 +305,7 @@
         verdict.textContent = result.correct ? texts.correct : "";
         why.textContent = result.text;
         button.textContent = result.correct ? texts.next : texts.retry;
-        // После верного ответа основная кнопка сама ведёт дальше, вторая не нужна.
-        skip.hidden = result.correct === true;
     });
-    skip.addEventListener("click", nextGame);
 
     nextGame();
 })();

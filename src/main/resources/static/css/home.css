@@ -218,6 +218,7 @@
     font-size: 1rem;
     line-height: 1.25;
     text-align: right;
+    white-space: nowrap;
     transform: translateX(1.5px);
 }
 
@@ -234,9 +235,28 @@
     background: var(--home-coral);
 }
 
-.home-scale-topic.is-low { --at: 40%; --stem: 64px; }
-.home-scale-topic.is-mid { --at: 70%; --stem: 134px; }
-.home-scale-topic.is-high { --at: 90%; --stem: 204px; }
+.home-scale-topic.is-was { --at: var(--was); --stem: 84px; }
+.home-scale-topic.is-now { --at: var(--now); --stem: 184px; }
+
+/* Баллы «было» и «стало» те же, что в home.hero.<предмет>.was и .now. */
+.home-scale.is-math { --was: 40%; --now: 80%; }
+.home-scale.is-english { --was: 60%; --now: 90%; }
+.home-scale.is-kazakh { --was: 50%; --now: 80%; }
+
+/* Было: пустая точка. Отрезок от неё до закрашенной показывает рост. */
+.home-scale-topic.is-was::after {
+    background: var(--home-mint);
+}
+
+.home-scale::after {
+    content: "";
+    position: absolute;
+    bottom: 88px;
+    left: calc(var(--was) + 13px);
+    width: calc(var(--now) - var(--was) - 26px);
+    height: 13px;
+    background: var(--home-coral);
+}
 
 .home-scale-ends {
     position: absolute;
@@ -541,15 +561,6 @@
     color: var(--home-ink);
 }
 
-.home-try-result .home-try-skip {
-    min-width: 0;
-    padding-inline: 8px;
-    background: transparent;
-    color: #ffffff;
-    text-decoration: underline;
-    text-underline-offset: 5px;
-}
-
 .home .home-try button:focus-visible {
     outline-color: var(--home-mint);
 }
@@ -712,7 +723,7 @@
 }
 
 @media (max-width: 760px) {
-    /* На телефоне вывод стоит под кнопками: место под него держим сразу, чтобы страница не прыгала. */
+    /* На телефоне вывод стоит под кнопкой: место под него держим сразу, чтобы страница не прыгала. */
     .home-try-result p {
         min-height: 4.5em;
     }

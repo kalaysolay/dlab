@@ -10,7 +10,7 @@
     <link rel="preload" th:href="@{/fonts/geologica/Geologica-wght.woff2}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" th:href="@{/fonts/golos/GolosText-wght.woff2}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" th:href="@{/css/app.css}">
-    <link rel="stylesheet" th:href="@{/css/home.css(v=5)}">
+    <link rel="stylesheet" th:href="@{/css/home.css(v=6)}">
 </head>
 <body class="home-body">
 <div class="home">
@@ -36,28 +36,27 @@
     <div th:replace="~{fragments/pwa-install-banner :: pwaInstallBanner}"></div>
 
     <main>
-        <section class="home-hero home-wrap" aria-labelledby="home-title">
+        <!-- Предмет первого экрана случайный, его выбирает PageController.home(). Тексты: home.hero.<предмет>.* -->
+        <section class="home-hero home-wrap" aria-labelledby="home-title" th:with="hero=${'home.hero.' + heroSubject}">
             <div class="home-hero-copy">
-                <p class="home-bubble" th:text="#{home.hero.question}">Как дела с математикой?</p>
-                <p class="home-bubble home-bubble-answer" th:text="#{home.hero.answer}">Сложение получается, деление пока нет.</p>
-                <h1 id="home-title" th:text="#{home.hero.title}">Узнайте, какие темы ребёнок понял, а какие нет</h1>
-                <p class="home-lead" th:text="#{home.subtitle}">Ребёнок решает задания по математике за 5 класс. Каждую неделю вам в Telegram приходит отчёт по темам и совет, чем помочь.</p>
+                <p class="home-bubble" th:text="#{${hero + '.question'}}">Как дела с математикой?</p>
+                <p class="home-bubble home-bubble-answer" th:text="#{${hero + '.answer'}}">Деление уже получается!</p>
+                <h1 id="home-title" th:text="#{${hero + '.title'}}">Подтянем математику, и вы увидите рост в цифрах</h1>
+                <p class="home-lead" th:text="#{${hero + '.lead'}}">Ребёнок решает задания по математике за 5 класс, и чаще те, что пока не получаются. Каждую неделю вам в Telegram приходит отчёт: что стало лучше и чем помочь.</p>
                 <a class="home-button" sec:authorize="isAnonymous()" th:href="@{/register}" th:text="#{home.cta.register}">Создать аккаунт</a>
                 <a class="home-button" sec:authorize="isAuthenticated()" th:href="@{/dashboard}" th:text="#{home.cta.dashboard}">Открыть кабинет</a>
             </div>
 
-            <!-- Граница 75% та же, что в отчёте родителю (ParentReportTopics.STRONG_PERCENT). -->
-            <div class="home-scale" role="img" th:aria-label="#{home.scale.aria}" aria-label="Пример результатов по темам">
-                <div class="home-scale-topic is-low">
-                    <strong th:text="#{home.scale.division}">Деление</strong><span th:text="#{home.scale.division.score}">4 из 10</span>
+            <!-- Граница 75% та же, что в отчёте родителю (ParentReportTopics.STRONG_PERCENT). Место точек задано в home.css по предмету. -->
+            <div class="home-scale" th:classappend="${'is-' + heroSubject}" role="img" aria-label="Пример роста"
+                 th:aria-label="|#{home.scale.example}: #{${hero + '.topic'}}, #{${hero + '.was'}}, #{${hero + '.now'}}|">
+                <div class="home-scale-topic is-was">
+                    <strong th:text="#{${hero + '.topic'}}">Деление</strong><span th:text="#{${hero + '.was'}}">было 4 из 10</span>
                 </div>
-                <div class="home-scale-topic is-mid">
-                    <strong th:text="#{home.scale.rounding}">Округление</strong><span th:text="#{home.scale.rounding.score}">7 из 10</span>
+                <div class="home-scale-topic is-now">
+                    <strong th:text="#{${hero + '.topic'}}">Деление</strong><span th:text="#{${hero + '.now'}}">стало 8 из 10</span>
                 </div>
-                <div class="home-scale-topic is-high">
-                    <strong th:text="#{home.scale.addition}">Сложение</strong><span th:text="#{home.scale.addition.score}">9 из 10</span>
-                </div>
-                <div class="home-scale-ends"><span>0%</span><span>100%</span></div>
+                <div class="home-scale-ends"><span>0%</span><span th:text="#{home.scale.example}">пример</span><span>100%</span></div>
                 <div class="home-scale-zones">
                     <span th:text="#{home.scale.weak}">нужно подтянуть</span><span th:text="#{home.scale.strong}">уверенно</span>
                 </div>
@@ -113,7 +112,6 @@
 
                 <div class="home-try-result">
                     <button type="button" data-try-button th:text="#{home.try.check}">Проверить</button>
-                    <button type="button" class="home-try-skip" data-try-skip th:text="#{home.try.skip}">Другое задание</button>
                     <p role="status"><strong data-try-verdict></strong> <span data-try-why></span></p>
                 </div>
             </div>
@@ -169,6 +167,6 @@
     <footer class="home-footer home-wrap">© 2026 Damulab.kz</footer>
 </div>
 <script th:src="@{/js/pwa.js}" defer></script>
-<script th:src="@{/js/home.js(v=4)}" defer></script>
+<script th:src="@{/js/home.js(v=5)}" defer></script>
 </body>
 </html>

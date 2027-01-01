@@ -30,11 +30,11 @@ class PageSecuritySmokeTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("index"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Damulab.kz")))
-                .andExpect(content().string(Matchers.containsString("Узнайте, какие темы ребёнок понял")))
                 .andExpect(content().string(Matchers.containsString("/css/home.css")))
                 .andExpect(content().string(Matchers.containsString("/js/home.js")))
                 .andExpect(content().string(Matchers.containsString("data-try-panel=\"times\"")))
                 .andExpect(content().string(Matchers.containsString("data-try-panel=\"endings\"")))
+                .andExpect(content().string(Matchers.not(Matchers.containsString("data-try-skip"))))
                 .andExpect(content().string(Matchers.containsString("16 декабря 1991")))
                 .andExpect(content().string(Matchers.containsString("href=\"/register\"")))
                 .andExpect(content().string(Matchers.containsString("href=\"/login\"")))
@@ -43,12 +43,29 @@ class PageSecuritySmokeTest {
     }
 
     @Test
+    void homePageShowsEverySubjectInBothLanguages() throws Exception {
+        for (String lang : java.util.List.of("ru", "kk")) {
+            var titles = new java.util.HashSet<String>();
+            // Предмет случайный: за 100 открытий пропустить один из трёх практически невозможно.
+            for (int i = 0; i < 100; i++) {
+                String html = mockMvc.perform(get("/").param("lang", lang))
+                        .andExpect(status().isOk())
+                        // Непереведённый ключ Thymeleaf выводит как ??home.key_kk??.
+                        .andExpect(content().string(Matchers.not(Matchers.containsString("??home."))))
+                        .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+                titles.add(html.replaceAll("(?s).*<h1[^>]*>([^<]*)</h1>.*", "$1"));
+            }
+            org.assertj.core.api.Assertions.assertThat(titles).containsExactlyInAnyOrderElementsOf("ru".equals(lang)
+                    ? java.util.List.of("Подтянем математику, и вы увидите рост в цифрах", "Подтянем английский, и вы увидите рост в цифрах", "Подтянем казахский, и вы увидите рост в цифрах")
+                    : java.util.List.of("Математиканы жақсартамыз, ал өсімді сандардан көресіз", "Ағылшын тілін жақсартамыз, ал өсімді сандардан көресіз", "Қазақ тілін жақсартамыз, ал өсімді сандардан көресіз"));
+        }
+    }
+
+    @Test
     void homePageIsTranslatedToKazakh() throws Exception {
-        // Непереведённый ключ Thymeleaf выводит как ??home.key_kk??.
         mockMvc.perform(get("/").param("lang", "kk"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(Matchers.containsString("Енді сен көр. 0,35 қайда?")))
-                .andExpect(content().string(Matchers.not(Matchers.containsString("??home."))));
+                .andExpect(content().string(Matchers.containsString("Енді сен көр. 0,35 қайда?")));
     }
 
     @Test

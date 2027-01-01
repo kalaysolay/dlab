@@ -1,6 +1,8 @@
 package kz.damulab.web;
 
 import java.security.Principal;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -16,6 +18,9 @@ import kz.damulab.gamification.StudentEngagementService;
 @Controller
 public class PageController {
 
+    /** Предметы первого экрана главной: по ним уже есть задания или викторины. */
+    private static final List<String> HERO_SUBJECTS = List.of("math", "english", "kazakh");
+
     private final StudentEngagementService engagementService;
     private final EmailVerificationService emailVerificationService;
 
@@ -25,7 +30,9 @@ public class PageController {
     }
 
     @GetMapping("/")
-    String home() {
+    String home(Model model) {
+        // Каждое открытие показывает случайный предмет, чтобы портал не выглядел репетитором только по математике.
+        model.addAttribute("heroSubject", HERO_SUBJECTS.get(ThreadLocalRandom.current().nextInt(HERO_SUBJECTS.size())));
         return "index";
     }
 
