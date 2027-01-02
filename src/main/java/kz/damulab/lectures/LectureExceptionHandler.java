@@ -29,7 +29,7 @@ public class LectureExceptionHandler {
             case "lecture_not_found", "topic_not_found", "question_version_not_found", "lecture_attachment_file_not_found" ->
                     HttpStatus.NOT_FOUND;
             case "lecture_archived", "checkpoint_question_not_published", "lecture_already_archived",
-                    "lecture_import_external_id_duplicate", "lecture_sync_conflict" -> HttpStatus.CONFLICT;
+                    "lecture_import_external_id_duplicate", "lecture_sync_conflict", "lecture_sync_exists" -> HttpStatus.CONFLICT;
             default -> HttpStatus.BAD_REQUEST;
         };
         return ResponseEntity.status(status).body(Map.of("error", ex.getCode()));

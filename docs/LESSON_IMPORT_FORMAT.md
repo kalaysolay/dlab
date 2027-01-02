@@ -269,12 +269,17 @@ HTTP API версии `1.0` принимает только Base64:
 
 | Метод | Путь относительно studio | Результат |
 |---|---|---|
-| GET | `/capabilities` | kind `damulab.lesson-studio`, syncVersion `1.0`, lessonSchemaVersion `2`, rendererVersion из общего JS, conditionalWrites `true` |
+| GET | `/capabilities` | kind `damulab.lesson-studio`, syncVersion `1.0`, lessonSchemaVersion `2`, rendererVersion из общего JS, conditionalWrites `true`, lectureMatching `true` |
 | GET | `/lookup?externalId=…` | `{lecture, revision}`; 404, если урока ещё нет |
-| POST | `/sync` | `{lesson, expectedRevision}` → `{lecture, revision, assetUrls}` |
+| GET | `/matches?topicId=…&titleRu=…&titleKk=…` | Неархивные уроки темы: `[{lecture, revision, sameTitle}]`, включая созданные вручную |
+| POST | `/sync` | `{lesson, expectedRevision, lectureId?, createSeparate?}` → `{lecture, revision, assetUrls}` |
 | POST | `/publish` | `{externalId, expectedRevision}` → серверное состояние опубликованного урока |
 
 `lesson` — один объект из массива `lessons` исходного импорта, без внешнего envelope. При создании expectedRevision отсутствует/null; при обновлении обязателен SHA из lookup. Повторное создание занятого externalId или изменение серверной версии возвращает HTTP 409 `lecture_sync_conflict`. Сравнение выполняется под блокировкой записи; существующие административные операции используют ту же блокировку.
+
+Если externalId на сайте нет, `/sync` сам проверяет тему: при уроке с тем же названием (регистр, пунктуация и номер параграфа не важны) возвращается HTTP 409 `lecture_sync_exists`. Дальше клиент выбирает: `lectureId` вместе с revision из `/matches` заменяет найденный урок и закрепляет за ним externalId, `createSeparate: true` создаёт отдельный. Проверка относится только к studio API, пакетный импорт не изменён.
+
+Импорт поверх существующего урока всегда добавляет новую версию (`versionNo` + 1), прежние версии, в том числе неопубликованные черновики, остаются в `lecture_versions`. Ученики видят прежнюю опубликованную версию до вызова `/publish`. Вложения и вопросы MANUAL из прежней версии в новую не переносятся. Экрана для просмотра и возврата старых версий в админке нет.
 
 Revision вычисляется по сериализованному ответу LectureResponse без `updatedAt` и `publishedAt`: округление timestamp в БД не должно создавать ложный конфликт. Содержание, статус, версия, метаданные и вложения участвуют в сравнении. Синхронизация создаёт/обновляет черновик; публикация — отдельная операция с новым expectedRevision.
 

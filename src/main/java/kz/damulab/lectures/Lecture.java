@@ -35,7 +35,10 @@ public class Lecture {
     @Column(nullable = false, length = 32)
     private LectureStatus status = LectureStatus.DRAFT;
 
-    /** Стабильный идентификатор агентского импорта; у вручную созданных лекций остаётся null. */
+    /**
+     * Стабильный идентификатор агентского импорта. У вручную созданных лекций остаётся null,
+     * пока администратор не заменит такую лекцию уроком из Мастерской.
+     */
     @Column(name = "external_id", unique = true, length = 128)
     private String externalId;
 
@@ -57,7 +60,7 @@ public class Lecture {
         this.createdBy = createdBy;
     }
 
-    /** Назначает идентификатор один раз при создании импортированной лекции. */
+    /** Назначает идентификатор при импорте: новой лекции или той, которую импорт заменяет. */
     void setExternalId(String externalId) {
         this.externalId = externalId;
     }

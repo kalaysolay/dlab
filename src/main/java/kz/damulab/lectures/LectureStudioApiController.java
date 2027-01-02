@@ -17,6 +17,13 @@ public class LectureStudioApiController {
     @GetMapping("/lookup")
     LectureStudioSyncService.SyncResponse lookup(@RequestParam String externalId) { return service.lookup(externalId); }
 
+    /** Уроки той же темы, которые импорт может заменить вместо создания дубля. */
+    @GetMapping("/matches")
+    java.util.List<LectureStudioSyncService.Match> matches(@RequestParam Long topicId,
+            @RequestParam(required = false) String titleRu, @RequestParam(required = false) String titleKk) {
+        return service.matches(topicId, titleRu, titleKk);
+    }
+
     @PostMapping("/sync")
     LectureStudioSyncService.SyncResponse sync(@Valid @RequestBody LectureStudioSyncService.SyncRequest request) {
         return service.sync(request);

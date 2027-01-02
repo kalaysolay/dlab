@@ -18,6 +18,23 @@ public interface LectureRepository extends JpaRepository<Lecture, Long>, JpaSpec
 
     Optional<Lecture> findByExternalIdIgnoreCase(String externalId);
 
+    /**
+     * Неархивные лекции темы для проверки дублей при импорте из Мастерской.
+     * Сравниваем тему последней версии, включая черновик: именно её видит администратор.
+     */
+    @Query("""
+            select lecture
+            from Lecture lecture, LectureVersion version
+            where version.lecture = lecture
+              and version.topic.id = :topicId
+              and lecture.status <> kz.damulab.lectures.LectureStatus.ARCHIVED
+              and version.versionNo = (
+                  select max(latest.versionNo) from LectureVersion latest where latest.lecture = lecture
+              )
+            order by lecture.id
+            """)
+    List<Lecture> findActiveByLatestTopicId(@Param("topicId") Long topicId);
+
     /** Все редакторы берут одну блокировку перед изменением версии или публикацией. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select lecture from Lecture lecture where lecture.id = :id")

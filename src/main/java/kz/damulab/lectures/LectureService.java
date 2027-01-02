@@ -248,6 +248,37 @@ public class LectureService {
         }
     }
 
+    /**
+     * Сохраняет импорт поверх существующей лекции всегда новой версией.
+     *
+     * <p>В отличие от ручного сохранения, импорт заменяет текст целиком, поэтому прежний
+     * черновик не переписывается на месте: он остаётся в истории под своим номером.
+     * У опубликованной лекции ученики видят прежнюю версию до отдельной публикации.</p>
+     *
+     * @param externalId внешний ID урока; лекция, созданная вручную, получает его здесь,
+     *                   чтобы следующий импорт нашёл её без повторного выбора
+     */
+    @Transactional
+    public LectureResponse updateImportedLecture(Long id, LectureForm form, String externalId) {
+        List<PreparedAttachment> preparedAttachments = prepareAttachments(form.getAttachments(), List.of());
+        validateDraft(form, preparedAttachments);
+        Lecture lecture = lectures.findByIdForUpdate(id).orElseThrow(() -> new LectureException("lecture_not_found"));
+        if (lecture.getStatus() == LectureStatus.ARCHIVED) {
+            throw new LectureException("lecture_archived");
+        }
+        int nextVersionNo = versions.findMaxVersionNoByLectureId(lecture.getId()) + 1;
+        LectureVersion version = versions.save(buildVersion(lecture, nextVersionNo, form));
+        if (lecture.getStatus() != LectureStatus.PUBLISHED) {
+            // Учеников у черновика нет, поэтому текущей сразу становится новая версия.
+            lecture.setCurrentVersion(version);
+        }
+        lecture.setExternalId(trimToNull(externalId));
+        replaceAttachments(version, preparedAttachments);
+        replaceCheckpoints(version, form);
+        audit.record("lecture_updated", "Lecture", lecture.getId(), safeTitle(version));
+        return toResponse(lecture, version);
+    }
+
     @Transactional
     public LectureResponse publish(Long id) {
         Lecture lecture = lectures.findByIdForUpdate(id).orElseThrow(() -> new LectureException("lecture_not_found"));

@@ -3,6 +3,8 @@ package kz.damulab.lectures;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -13,7 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Условная синхронизация одного локального урока с административным черновиком.
- * Стабильный externalId предотвращает дубли, SHA всего ответа обнаруживает правки
+ * Стабильный externalId предотвращает дубли повторных загрузок, а сверка по теме и названию —
+ * дубли уроков, созданных вручную или другим импортом. SHA всего ответа обнаруживает правки
  * в админке, а общая блокировка Lecture исключает перезапись между сверкой и записью.
  */
 @Service
@@ -36,21 +39,47 @@ public class LectureStudioSyncService {
         return response(service.getLecture(lecture.getId()), Map.of());
     }
 
-    /** Создаёт или обновляет черновик; текущая опубликованная версия остаётся доступной ученикам. */
+    /** Ищет по теме и созданные вручную уроки: у них нет externalId, поэтому lookup их не видит. */
+    @Transactional(readOnly = true)
+    public List<Match> matches(Long topicId, String titleRu, String titleKk) {
+        return lectures.findActiveByLatestTopicId(topicId).stream().map(lecture -> {
+            LectureResponse latest = service.getLecture(lecture.getId());
+            return new Match(latest, revision(latest), sameTitle(latest, titleRu, titleKk));
+        }).toList();
+    }
+
+    /**
+     * Создаёт черновик или добавляет новую версию существующему уроку; опубликованная
+     * версия остаётся доступной ученикам. Урок ищется по externalId, затем по явно
+     * выбранному lectureId. Если не найден ни один, но в теме есть урок с тем же
+     * названием, создание отклоняется: дубль допустим только с createSeparate.
+     */
     @Transactional
     public SyncResponse sync(SyncRequest request) {
         Lecture lecture = lectures.findByExternalIdIgnoreCase(request.lesson().externalId()).orElse(null);
+        if (request.lectureId() != null) {
+            // externalId уже закреплён за другой лекцией: переносить его молча нельзя.
+            if (lecture != null && !lecture.getId().equals(request.lectureId())) {
+                throw new LectureException("lecture_sync_conflict");
+            }
+            lecture = lock(request.lectureId());
+        }
         if (lecture != null) {
             lecture = lock(lecture.getId());
             checkRevision(service.getLecture(lecture.getId()), request.expectedRevision());
         } else if (request.expectedRevision() != null) {
             throw new LectureException("lecture_sync_conflict");
         }
+        var metadata = request.lesson().metadata();
+        if (lecture == null && !Boolean.TRUE.equals(request.createSeparate())
+                && matches(metadata.topicId(), metadata.title().ru(), metadata.title().kk()).stream().anyMatch(Match::sameTitle)) {
+            throw new LectureException("lecture_sync_exists");
+        }
         var prepared = importer.prepareForStudio(request.lesson());
         try {
             LectureResponse saved = lecture == null
                     ? service.createImportedLecture(prepared.form(), request.lesson().externalId())
-                    : service.updateLecture(lecture.getId(), prepared.form());
+                    : service.updateImportedLecture(lecture.getId(), prepared.form(), request.lesson().externalId());
             return response(saved, prepared.assetUrls());
         } catch (RuntimeException ex) {
             importer.cleanupStudio(prepared);
@@ -76,6 +105,8 @@ public class LectureStudioSyncService {
             if (!match.find()) throw new IllegalStateException("Renderer version is missing");
             return Map.of("kind", "damulab.lesson-studio", "syncVersion", "1.0", "lessonSchemaVersion", 2,
                     "rendererVersion", match.group(1), "conditionalWrites", true,
+                    // Мастерская по этому флагу понимает, что доступны /matches и lectureId в /sync.
+                    "lectureMatching", true,
                     "controlModes", Set.of("NONE", "AUTO"),
                     "features", Set.of("formula-display", "table-headers", "table-spans", "nested-lists",
                             "semantic-blocks", "images", "youtube"));
@@ -87,6 +118,20 @@ public class LectureStudioSyncService {
     }
     private void checkRevision(LectureResponse lecture, String expected) {
         if (expected == null || !revision(lecture).equals(expected)) throw new LectureException("lecture_sync_conflict");
+    }
+    /** Достаточно совпадения на одном языке: вручную созданный урок может быть переведён иначе. */
+    private boolean sameTitle(LectureResponse lecture, String titleRu, String titleKk) {
+        return sameText(lecture.titleRu(), titleRu) || sameText(lecture.titleKk(), titleKk);
+    }
+    private boolean sameText(String left, String right) {
+        String key = titleKey(left);
+        return !key.isEmpty() && key.equals(titleKey(right));
+    }
+    /** «§10. Как появление…» и «Как появление» — одно название: номер параграфа и пунктуация не важны. */
+    private String titleKey(String value) {
+        return value == null ? "" : java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFC)
+                .toLowerCase(Locale.ROOT).replace('ё', 'е').replaceFirst("^\\s*§\\s*[\\d.–—-]+\\s*", "")
+                .replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
     }
     private SyncResponse response(LectureResponse lecture, Map<String, String> assets) {
         return new SyncResponse(lecture, revision(lecture), assets);
@@ -104,7 +149,9 @@ public class LectureStudioSyncService {
     }
 
     public record SyncRequest(@jakarta.validation.Valid @jakarta.validation.constraints.NotNull LectureImportRequest.Lesson lesson,
-            @jakarta.validation.constraints.Pattern(regexp = "[a-f0-9]{64}") String expectedRevision) { }
+            @jakarta.validation.constraints.Pattern(regexp = "[a-f0-9]{64}") String expectedRevision,
+            Long lectureId, Boolean createSeparate) { }
+    public record Match(LectureResponse lecture, String revision, boolean sameTitle) { }
     public record PublishRequest(@jakarta.validation.constraints.NotBlank String externalId,
             @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Pattern(regexp = "[a-f0-9]{64}") String expectedRevision) { }
     public record SyncResponse(LectureResponse lecture, String revision, Map<String, String> assetUrls) { }

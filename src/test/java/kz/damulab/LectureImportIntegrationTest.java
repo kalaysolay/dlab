@@ -136,6 +136,93 @@ class LectureImportIntegrationTest {
     }
 
     @Test
+    void studioReplacesManualLectureWithNewVersionInsteadOfDuplicate() throws Exception {
+        TopicPathFixture fixture = createTopicPath("studio-match-");
+        var form = new kz.damulab.lectures.LectureForm();
+        form.setTopicId(fixture.childTopicId());
+        form.setTitleRu("§4. Проценты и дроби.");
+        form.setTitleKk("Басқа атау");
+        form.setContentRu("<p>Ручной текст</p>");
+        form.setContentKk("<p>Қолмен жазылған мәтін</p>");
+        form.setControlMode(kz.damulab.lectures.LectureControlMode.NONE);
+        long manualId = lectureService.createLecture(form).id();
+        lectureService.publish(manualId);
+
+        ObjectNode lesson = (ObjectNode) objectMapper.readTree(importPayload(fixture, "studio-" + suffix(), "AUTO",
+                "image/png", safeRuHtml(), safeKkHtml(), false)).path("lessons").get(0);
+        ((ObjectNode) lesson.path("completionControl")).put("mode", "NONE");
+        String externalId = lesson.path("externalId").asText();
+        JsonNode matches = objectMapper.readTree(mockMvc.perform(get("/api/admin/lectures/studio/matches")
+                        .param("topicId", String.valueOf(fixture.childTopicId())).param("titleRu", "Проценты и дроби")
+                        .with(user("admin@damulab.kz").roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(matches).hasSize(1);
+        assertThat(matches.get(0).path("sameTitle").asBoolean()).isTrue();
+
+        // Без явного выбора сервер не создаёт дубль и ничего не меняет.
+        ObjectNode body = objectMapper.createObjectNode().set("lesson", lesson);
+        assertThat(studioPost("sync", body, 409).path("error").asText()).isEqualTo("lecture_sync_exists");
+        body.put("lectureId", manualId);
+        studioPost("sync", body, 409);
+        body.put("expectedRevision", matches.get(0).path("revision").asText());
+        JsonNode second = studioPost("sync", body, 200);
+        assertThat(second.path("lecture").path("id").asLong()).isEqualTo(manualId);
+        assertThat(second.path("lecture").path("versionNo").asInt()).isEqualTo(2);
+        assertThat(lectureService.getPublishedLecture(manualId).contentRu()).contains("Ручной текст");
+        assertThat(lectures.findByExternalIdIgnoreCase(externalId).orElseThrow().getId()).isEqualTo(manualId);
+
+        // Повторный импорт поверх неопубликованной версии тоже сохраняет её в истории.
+        body.remove("lectureId");
+        body.put("expectedRevision", second.path("revision").asText());
+        JsonNode third = studioPost("sync", body, 200);
+        assertThat(third.path("lecture").path("versionNo").asInt()).isEqualTo(3);
+        studioPost("publish", objectMapper.createObjectNode().put("externalId", externalId)
+                .put("expectedRevision", third.path("revision").asText()), 200);
+        assertThat(lectureService.getPublishedLecture(manualId).versionNo()).isEqualTo(3);
+
+        // Отдельный урок с тем же названием возможен только по явному указанию.
+        lesson.put("externalId", "studio-" + suffix());
+        body.remove("expectedRevision");
+        studioPost("sync", body, 409);
+        body.put("createSeparate", true);
+        assertThat(studioPost("sync", body, 200).path("lecture").path("id").asLong()).isNotEqualTo(manualId);
+    }
+
+    @Test
+    void studioMatchingIgnoresArchivedAndRejectsForeignLecture() throws Exception {
+        TopicPathFixture fixture = createTopicPath("studio-guard-");
+        ObjectNode lesson = (ObjectNode) objectMapper.readTree(importPayload(fixture, "studio-" + suffix(), "AUTO",
+                "image/png", safeRuHtml(), safeKkHtml(), false)).path("lessons").get(0);
+        ((ObjectNode) lesson.path("completionControl")).put("mode", "NONE");
+        ObjectNode body = objectMapper.createObjectNode().set("lesson", lesson);
+        JsonNode own = studioPost("sync", body, 200);
+        long ownId = own.path("lecture").path("id").asLong();
+
+        // Второй урок темы: чужой lectureId не должен перехватить уже закреплённый externalId.
+        ObjectNode other = lesson.deepCopy();
+        other.put("externalId", "studio-" + suffix());
+        JsonNode separate = studioPost("sync", objectMapper.createObjectNode().put("createSeparate", true).set("lesson", other), 200);
+        long otherId = separate.path("lecture").path("id").asLong();
+        body.put("lectureId", otherId).put("expectedRevision", separate.path("revision").asText());
+        assertThat(studioPost("sync", body, 409).path("error").asText()).isEqualTo("lecture_sync_conflict");
+        assertThat(lectureService.getLecture(otherId).versionNo()).isEqualTo(1);
+
+        // Архивные уроки не предлагаются для замены и не мешают создать новый.
+        lectureService.archive(ownId);
+        lectureService.archive(otherId);
+        mockMvc.perform(get("/api/admin/lectures/studio/matches").param("topicId", String.valueOf(fixture.childTopicId()))
+                        .param("titleRu", "Проценты и дроби").with(user("admin@damulab.kz").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        ObjectNode fresh = lesson.deepCopy();
+        fresh.put("externalId", "studio-" + suffix());
+        studioPost("sync", objectMapper.createObjectNode().set("lesson", fresh), 200);
+
+        mockMvc.perform(get("/api/admin/lectures/studio/matches").param("topicId", String.valueOf(fixture.childTopicId()))
+                        .with(user("student@damulab.kz").roles("STUDENT")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void studioAdvertisesActualRendererAndConditionalWrites() throws Exception {
         mockMvc.perform(get("/api/admin/lectures/studio/capabilities").with(user("admin@damulab.kz").roles("ADMIN")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.kind").value("damulab.lesson-studio"))
